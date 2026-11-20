@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dev-dist/
+.gmp_cache/
+.aistudio/
+data/backups/
+*.log
+.env*
+!.env.example

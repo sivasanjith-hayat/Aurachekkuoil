@@ -1,0 +1,8 @@
+{
+  "name": "Aura Chekku Oil Mill",
+  "description": "Cold-pressed wooden chekku oil online store, real-time inventory & courier sync, and full admin control panel for Aura Chekku Oil Mill.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

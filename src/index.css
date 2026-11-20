@@ -1,0 +1,266 @@
+@import "tailwindcss";
+
+:root {
+  --color-golden-oil: #E3A21A;
+  --color-forest-green: #1F4D36;
+  --color-cream: #FFF6DE;
+  --color-sesame-beige: #F2E2B8;
+  --color-warm-brown: #4B2E1A;
+  --color-chilli-red: #C7402D;
+  --color-leaf-light: #DDEBCB;
+  --color-ink: #1D1B16;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Poppins', 'Noto Sans Tamil', system-ui, -apple-system, sans-serif;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    overflow-x: clip;
+    min-height: 100dvh;
+  }
+
+  button, a, input, select, textarea {
+    touch-action: manipulation;
+  }
+
+  html[lang="ta"] {
+    font-family: 'Noto Sans Tamil', 'Poppins', system-ui, sans-serif;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Fraunces', 'Noto Serif Tamil', Georgia, serif;
+  }
+
+  .font-punch {
+    font-family: 'Bricolage Grotesque', 'Fraunces', 'Noto Sans Tamil', sans-serif;
+  }
+
+  html[lang="ta"] h1,
+  html[lang="ta"] h2,
+  html[lang="ta"] h3,
+  html[lang="ta"] .font-display {
+    font-family: 'Noto Serif Tamil', 'Fraunces', Georgia, serif;
+  }
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fluid container & safe-area helpers */
+.fluid-shell {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: clamp(0.875rem, 3.2vw, 2.5rem);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Subtle paper grain overlay */
+.paper-grain {
+  background-image: radial-gradient(rgba(75, 46, 26, 0.045) 1px, transparent 0);
+  background-size: 18px 18px;
+}
+
+/* Sticker-style 2px brown outline badge */
+.sticker-badge {
+  border: 2px solid #4B2E1A;
+  box-shadow: 2px 2px 0px #4B2E1A;
+}
+
+/* Neo-tactile Brets-inspired craft card & button elevation (dynamically scaled by screen size) */
+.tactile-card {
+  border: 2px solid #1D1B16;
+  box-shadow: 2.5px 2.5px 0px #1D1B16;
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), box-shadow 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (min-width: 640px) {
+  .tactile-card {
+    box-shadow: 4px 4px 0px #1D1B16;
+  }
+  .tactile-card:hover {
+    transform: translate3d(0, -3px, 0);
+    box-shadow: 6px 6px 0px #1D1B16;
+  }
+}
+
+.tactile-card-sm {
+  border: 2px solid #1D1B16;
+  box-shadow: 2px 2px 0px #1D1B16;
+}
+
+@media (min-width: 640px) {
+  .tactile-card-sm {
+    box-shadow: 3px 3px 0px #1D1B16;
+  }
+}
+
+.tactile-shadow-gold {
+  border: 2px solid #1D1B16;
+  box-shadow: 3.5px 3.5px 0px #E3A21A;
+}
+
+@media (min-width: 640px) {
+  .tactile-shadow-gold {
+    box-shadow: 5px 5px 0px #E3A21A;
+  }
+}
+
+.text-stack-shadow {
+  text-shadow: 2px 2px 0px #1D1B16;
+}
+
+@media (min-width: 640px) {
+  .text-stack-shadow {
+    text-shadow: 3px 3px 0px #1D1B16;
+  }
+}
+
+/* Soft level 1 / 2 / 3 elevations */
+.elevation-1 {
+  box-shadow: 0 4px 18px -2px rgba(75, 46, 26, 0.08), 0 1px 4px rgba(75, 46, 26, 0.05);
+}
+
+.elevation-2 {
+  box-shadow: 0 12px 28px -4px rgba(75, 46, 26, 0.14), 0 4px 10px rgba(75, 46, 26, 0.08);
+}
+
+.elevation-3 {
+  box-shadow: 0 24px 48px -8px rgba(29, 27, 22, 0.22), 0 8px 20px rgba(29, 27, 22, 0.12);
+}
+
+/* Skeleton shimmer */
+@keyframes aura-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.aura-skeleton {
+  background: linear-gradient(90deg, #F2E2B8 25%, #FFF6DE 50%, #F2E2B8 75%);
+  background-size: 200% 100%;
+  animation: aura-shimmer 1.4s infinite linear;
+}
+
+/* Marquee & Ticker */
+@keyframes aura-ticker {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-ticker {
+  display: flex;
+  width: max-content;
+  animation: aura-ticker 34s linear infinite;
+}
+
+.animate-ticker-fast {
+  display: flex;
+  width: max-content;
+  animation: aura-ticker 22s linear infinite;
+}
+
+.animate-ticker:hover,
+.animate-ticker-fast:hover,
+.animate-marquee-pause:hover {
+  animation-play-state: paused;
+}
+
+@keyframes aura-ken-burns {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+.animate-hero-zoom {
+  animation: aura-ken-burns 6s ease-out forwards;
+}
+
+@keyframes aura-float-y {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.animate-float-slow {
+  animation: aura-float-y 4.5s ease-in-out infinite;
+}
+
+@keyframes aura-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: aura-spin-slow 24s linear infinite;
+}
+
+/* Reduced motion overrides */
+@media (prefers-reduced-motion: reduce) {
+  .animate-ticker,
+  .animate-ticker-fast,
+  .animate-hero-zoom,
+  .animate-float-slow,
+  .animate-spin-slow,
+  .aura-skeleton {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.reduced-motion .animate-ticker,
+.reduced-motion .animate-ticker-fast,
+.reduced-motion .animate-hero-zoom,
+.reduced-motion .animate-float-slow,
+.reduced-motion .animate-spin-slow,
+.reduced-motion .aura-skeleton,
+.reduced-motion * {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* Hide scrollbars cleanly for horizontal mobile carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

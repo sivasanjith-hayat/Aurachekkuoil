@@ -1,0 +1,2421 @@
+{
+  "products": [
+    {
+      "id": "prod-coconut",
+      "slug": "chekku-coconut-oil",
+      "categorySlug": "chekku-oils",
+      "useType": "chekku_oils",
+      "nameEn": "Chekku Coconut Oil",
+      "nameTa": "செக்கு தேங்காய் எண்ணெய்",
+      "shortTagEn": "Wood-pressed · Pour cap bottle (1 L & 500 mL)",
+      "shortTagTa": "இயற்கை தேங்காய் மணம் · மரச்செக்கு ஆட்டல்",
+      "descriptionEn": "Wood-pressed coconut oil with a natural coconut aroma. For everyday cooking and traditional use in a handy pour-cap bottle.",
+      "descriptionTa": "இயற்கை தேங்காய் மணத்துடன் கூடிய சுத்தமான மரச்செக்கு தேங்காய் எண்ணெய். தினசரி சமையல் மற்றும் பாரம்பரிய பயன்பாட்டிற்கு சிறந்தது.",
+      "benefitsEn": [
+        "Wood-pressed at low temperature for natural coconut aroma",
+        "Over 48% natural lauric acid for immunity and cooking wellness",
+        "Available in 1 L (AU-101) & 500 mL (AU-102) pour-cap bottles"
+      ],
+      "benefitsTa": [
+        "இயற்கை தேங்காய் மணம் மாறாமல் குறைந்த வெப்பத்தில் ஆட்டப்பட்டது",
+        "சமையல் மற்றும் பாரம்பரிய பயன்பாட்டிற்கு ஏற்ற தூய எண்ணெய்",
+        "1 L (AU-101) மற்றும் 500 mL (AU-102) ஊற்றும் மூடி பாட்டில்களில்"
+      ],
+      "howToUseEn": "For everyday cooking, traditional South Indian dishes, and traditional household use.",
+      "howToUseTa": "தினசரி சமையல், அவியல், கூட்டு மற்றும் பாரம்பரிய பயன்பாட்டிற்கு ஏற்றது.",
+      "nutrition": {
+        "energyKcal": 862,
+        "totalFatG": 100,
+        "mufaG": 6,
+        "pufaG": 2,
+        "transFatG": 0
+      },
+      "storageEn": "Store in a cool, dry place with pour cap closed tightly.",
+      "storageTa": "சூரிய ஒளி படாத குளிர்ந்த உலர்ந்த இடத்தில் மூடி வைக்கவும்.",
+      "shelfLifeDays": 270,
+      "hsnCode": "1513",
+      "gstPercent": 5,
+      "attributes": {
+        "bestForEn": "Cooking & Traditional Use",
+        "bestForTa": "சமையல் & பாரம்பரியம்",
+        "strength": 2,
+        "purityBadgeEn": "Wood-Pressed · Pour Cap",
+        "purityBadgeTa": "மரச்செக்கு · 1L & 500mL"
+      },
+      "badges": [
+        "best_seller",
+        "cold_pressed"
+      ],
+      "images": [
+        "/src/assets/images/brochure/au-101-chekku-coconut-oil-1l.jpg",
+        "/src/assets/images/brochure/au-102-chekku-coconut-oil-500ml.jpg",
+        "/src/assets/images/product_coconut_oil_1794881792599.jpg"
+      ],
+      "videoUrl": "chekku-press-preview",
+      "status": "live",
+      "rating": 4.9,
+      "reviewCount": 214,
+      "salesLast30Days": 0,
+      "seoTitle": "Chekku Coconut Oil (AU-101 / AU-102) | Aura Chekku",
+      "seoDescription": "Wood-pressed AURA Chekku Coconut Oil in 1 L and 500 mL pour-cap bottles.",
+      "variants": [
+        {
+          "id": "prod-coconut-v1",
+          "productId": "prod-coconut",
+          "sku": "AU-101",
+          "sizeLabel": "1 L",
+          "volumeMl": 1000,
+          "weightGrams": 1060,
+          "boxDimensionsCm": {
+            "l": 11,
+            "w": 11,
+            "h": 28
+          },
+          "mrpPaise": 43700,
+          "pricePaise": 39000,
+          "costPaise": 26500,
+          "barcode": "8908012AU101",
+          "onHand": 47,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        },
+        {
+          "id": "prod-coconut-v2",
+          "productId": "prod-coconut",
+          "sku": "AU-102",
+          "sizeLabel": "500 mL",
+          "volumeMl": 500,
+          "weightGrams": 580,
+          "boxDimensionsCm": {
+            "l": 9,
+            "w": 9,
+            "h": 22
+          },
+          "mrpPaise": 25200,
+          "pricePaise": 22500,
+          "costPaise": 15300,
+          "barcode": "8908012AU102",
+          "onHand": 60,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "id": "prod-groundnut",
+      "slug": "chekku-groundnut-oil",
+      "categorySlug": "chekku-oils",
+      "useType": "chekku_oils",
+      "nameEn": "Chekku Groundnut Oil",
+      "nameTa": "செக்கு கடலை எண்ணெய்",
+      "shortTagEn": "Wood-pressed · Full nutty taste (1 L & 500 mL)",
+      "shortTagTa": "அசல் நிலக்கடலை சுவை · தினசரி சமையலுக்கு",
+      "descriptionEn": "Wood-pressed groundnut oil with a full, nutty taste. A kitchen staple for everyday cooking in 1 L & 500 mL pour-cap bottles.",
+      "descriptionTa": "அசல் நிலக்கடலை சுவையும் மணமும் கொண்ட தினசரி சமையல் கடலை எண்ணெய். மரச்செக்கில் ஆட்டப்பட்டது.",
+      "benefitsEn": [
+        "Naturally nutty taste ideal for daily Indian cooking and frying",
+        "Zero hexane, zero bleaching, zero added preservatives",
+        "Available in 1 L (AU-103) & 500 mL (AU-104) pour-cap bottles"
+      ],
+      "benefitsTa": [
+        "வறுவல், தாளிப்பு மற்றும் தினசரி சமையலுக்கு ஏற்ற இயற்கை சுவை",
+        "ரசாயன சுத்திகரிப்பு இல்லாத 100% மரச்செக்கு ஆட்டல்",
+        "1 L (AU-103) மற்றும் 500 mL (AU-104) அளவுகளில் கிடைக்கும்"
+      ],
+      "howToUseEn": "Use for everyday South Indian curries, dosas, shallow frying, and festive sweets.",
+      "howToUseTa": "தோசை, பொரியல், குழம்பு மற்றும் பலகாரங்கள் செய்ய தினமும் பயன்படுத்தலாம்.",
+      "nutrition": {
+        "energyKcal": 884,
+        "totalFatG": 100,
+        "mufaG": 46,
+        "pufaG": 32,
+        "transFatG": 0
+      },
+      "storageEn": "Store in a cool, dry place away from direct sunlight.",
+      "storageTa": "சூரிய ஒளி படாத குளிர்ந்த, உலர்ந்த இடத்தில் மூடி வைக்கவும்.",
+      "shelfLifeDays": 180,
+      "hsnCode": "1508",
+      "gstPercent": 5,
+      "attributes": {
+        "bestForEn": "Everyday Cooking & Frying",
+        "bestForTa": "தினசரி சமையல் & வறுவல்",
+        "strength": 3,
+        "purityBadgeEn": "Wood-Pressed · Pour Cap",
+        "purityBadgeTa": "மரச்செக்கு · 1L & 500mL"
+      },
+      "badges": [
+        "best_seller",
+        "cold_pressed"
+      ],
+      "images": [
+        "/src/assets/images/brochure/au-103-chekku-groundnut-oil-1l.jpg",
+        "/src/assets/images/brochure/au-104-chekku-groundnut-oil-500ml.jpg",
+        "/src/assets/images/product_groundnut_oil_1794881793093.jpg"
+      ],
+      "videoUrl": "chekku-press-preview",
+      "status": "live",
+      "rating": 4.9,
+      "reviewCount": 286,
+      "salesLast30Days": 0,
+      "seoTitle": "Chekku Groundnut Oil (AU-103 / AU-104) | Aura Chekku",
+      "seoDescription": "Wood-pressed AURA Chekku Groundnut Oil in 1 L and 500 mL pour-cap bottles.",
+      "variants": [
+        {
+          "id": "prod-groundnut-v1",
+          "productId": "prod-groundnut",
+          "sku": "AU-103",
+          "sizeLabel": "1 L",
+          "volumeMl": 1000,
+          "weightGrams": 1060,
+          "boxDimensionsCm": {
+            "l": 11,
+            "w": 11,
+            "h": 28
+          },
+          "mrpPaise": 32500,
+          "pricePaise": 29000,
+          "costPaise": 19700,
+          "barcode": "8908012AU103",
+          "onHand": 56,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        },
+        {
+          "id": "prod-groundnut-v2",
+          "productId": "prod-groundnut",
+          "sku": "AU-104",
+          "sizeLabel": "500 mL",
+          "volumeMl": 500,
+          "weightGrams": 580,
+          "boxDimensionsCm": {
+            "l": 9,
+            "w": 9,
+            "h": 22
+          },
+          "mrpPaise": 19600,
+          "pricePaise": 17500,
+          "costPaise": 11900,
+          "barcode": "8908012AU104",
+          "onHand": 72,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "id": "prod-sesame",
+      "slug": "chekku-gingelly-oil",
+      "categorySlug": "chekku-oils",
+      "useType": "chekku_oils",
+      "nameEn": "Chekku Gingelly Oil",
+      "nameTa": "செக்கு நல்லெண்ணெய்",
+      "shortTagEn": "Wood-pressed · Classic flavour (1 L & 500 mL)",
+      "shortTagTa": "சமையல் மற்றும் ஊறுகாய்க்கு உகந்த பாரம்பரிய நல்லெண்ணெய்",
+      "descriptionEn": "Wood-pressed gingelly (sesame) oil with a rich colour and classic flavour. Ideal for cooking and pickles.",
+      "descriptionTa": "சமையல் மற்றும் ஊறுகாய்க்கு உகந்த செழுமையான நிறமும் பாரம்பரிய சுவையும் கொண்ட மரச்செக்கு நல்லெண்ணெய்.",
+      "benefitsEn": [
+        "Rich colour and classic flavour perfect for curries & pickles",
+        "Cold-pressed slowly below 42°C to retain full sesame aroma",
+        "Available in 1 L (AU-105) & 500 mL (AU-106) pour-cap bottles"
+      ],
+      "benefitsTa": [
+        "ஊறுகாய், காரக்குழம்பு மற்றும் இட்லி பொடிக்கு ஏற்ற பாரம்பரிய சுவை",
+        "42°C-க்கு கீழ் ஆட்டப்படுவதால் நறுமணம் மாறாமல் இருக்கும்",
+        "1 L (AU-105) மற்றும் 500 mL (AU-106) ஊற்றும் மூடி பாட்டில்களில்"
+      ],
+      "howToUseEn": "Ideal for daily cooking, tempering gravies, idli podi, and traditional pickles.",
+      "howToUseTa": "இட்லி பொடி, குழம்பு மற்றும் வீட்டு ஊறுகாய்களுக்கு பயன்படுத்தவும்.",
+      "nutrition": {
+        "energyKcal": 884,
+        "totalFatG": 100,
+        "mufaG": 40,
+        "pufaG": 41,
+        "transFatG": 0
+      },
+      "storageEn": "Keep sealed in cool pantry away from moisture.",
+      "storageTa": "ஈரப்பதம் இல்லாத குளிர்ந்த இடத்தில் மூடி சேமிக்கவும்.",
+      "shelfLifeDays": 240,
+      "hsnCode": "1515",
+      "gstPercent": 5,
+      "attributes": {
+        "bestForEn": "Cooking & Pickles",
+        "bestForTa": "சமையல் & ஊறுகாய்",
+        "strength": 5,
+        "purityBadgeEn": "Wood-Pressed · Pour Cap",
+        "purityBadgeTa": "மரச்செக்கு · 1L & 500mL"
+      },
+      "badges": [
+        "best_seller",
+        "cold_pressed"
+      ],
+      "images": [
+        "/src/assets/images/brochure/au-105-chekku-gingelly-oil-1l.jpg",
+        "/src/assets/images/brochure/au-106-chekku-gingelly-oil-500ml.jpg",
+        "/src/assets/images/product_sesame_oil_1794881793020.jpg"
+      ],
+      "videoUrl": "chekku-press-preview",
+      "status": "live",
+      "rating": 4.9,
+      "reviewCount": 315,
+      "salesLast30Days": 0,
+      "seoTitle": "Chekku Gingelly Oil (AU-105 / AU-106) | Aura Chekku",
+      "seoDescription": "Wood-pressed AURA Chekku Gingelly Oil in 1 L and 500 mL pour-cap bottles.",
+      "variants": [
+        {
+          "id": "prod-sesame-v1",
+          "productId": "prod-sesame",
+          "sku": "AU-105",
+          "sizeLabel": "1 L",
+          "volumeMl": 1000,
+          "weightGrams": 1060,
+          "boxDimensionsCm": {
+            "l": 11,
+            "w": 11,
+            "h": 28
+          },
+          "mrpPaise": 44800,
+          "pricePaise": 40000,
+          "costPaise": 27200,
+          "barcode": "8908012AU105",
+          "onHand": 44,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        },
+        {
+          "id": "prod-sesame-v2",
+          "productId": "prod-sesame",
+          "sku": "AU-106",
+          "sizeLabel": "500 mL",
+          "volumeMl": 500,
+          "weightGrams": 580,
+          "boxDimensionsCm": {
+            "l": 9,
+            "w": 9,
+            "h": 22
+          },
+          "mrpPaise": 25800,
+          "pricePaise": 23000,
+          "costPaise": 15600,
+          "barcode": "8908012AU106",
+          "onHand": 58,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "id": "prod-ulundhu-kali",
+      "slug": "sprouted-ulundhu-kali-mix",
+      "categorySlug": "sprouted-mixes",
+      "useType": "sprouted_mixes",
+      "nameEn": "Sprouted Ulundhu Kali Mix",
+      "nameTa": "முளைகட்டிய உளுந்தங் களி மாவு",
+      "shortTagEn": "Sprouted · 200 g (Set of 2 pouches)",
+      "shortTagTa": "வீட்டுச் சுவை · 200 கிராம் (2 பவுச் தொகுப்பு)",
+      "descriptionEn": "A traditional sprouted urad (ulundhu) kali mix. Simple to prepare, with a wholesome home-style taste.",
+      "descriptionTa": "வீட்டுச் சுவையில் எளிதாகக் கிளறும் பாரம்பரிய முளைகட்டிய கருப்பு உளுந்தங்களி மாவு.",
+      "benefitsEn": [
+        "Made from sprouted whole urad dal for high digestibility & iron",
+        "Quick 8-minute preparation with palm jaggery & Chekku Gingelly Oil",
+        "No artificial colours, flavours, or preservatives (AU-201)"
+      ],
+      "benefitsTa": [
+        "முளைகட்டிய உளுந்து என்பதால் எளிதில் செரிமானம் & உடல் வலிமை தரும்",
+        "நல்லெண்ணெய் & நாட்டுச்சர்க்கரையுடன் 8 நிமிடத்தில் தயாரிக்கலாம்",
+        "செயற்கை நிறமிகள் மற்றும் ரசாயனங்கள் இல்லாதது (AU-201)"
+      ],
+      "howToUseEn": "Whisk 1 cup mix with water, simmer gently while stirring, and serve warm with AURA Chekku Gingelly Oil & Herbal Jaggery.",
+      "howToUseTa": "மாவுடன் தண்ணீர் சேர்த்து கட்டியின்றி கலந்து மிதமான தீயில் கிளறி நல்லெண்ணெய் ஊற்றி பரிமாறவும்.",
+      "nutrition": {
+        "energyKcal": 360,
+        "totalFatG": 2,
+        "mufaG": 1,
+        "pufaG": 1,
+        "transFatG": 0
+      },
+      "storageEn": "Reseal zip-lock pouch after opening and store in a cool dry jar.",
+      "storageTa": "பயன்படுத்திய பின் ஜிப்-லாக் பையை நன்கு மூடி உலர்ந்த இடத்தில் வைக்கவும்.",
+      "shelfLifeDays": 180,
+      "hsnCode": "1901",
+      "gstPercent": 5,
+      "attributes": {
+        "bestForEn": "Morning Kali & Bone Strength",
+        "bestForTa": "காலை சத்தான களி",
+        "strength": 3,
+        "purityBadgeEn": "Sprouted · Set of 2",
+        "purityBadgeTa": "முளைகட்டியது · 2 பவுச்"
+      },
+      "badges": [
+        "best_seller",
+        "new"
+      ],
+      "images": [
+        "/src/assets/images/brochure/au-201-sprouted-ulundhu-kali-mix.jpg"
+      ],
+      "status": "live",
+      "rating": 4.9,
+      "reviewCount": 162,
+      "salesLast30Days": 0,
+      "seoTitle": "Sprouted Ulundhu Kali Mix (AU-201) | Aura Chekku",
+      "seoDescription": "Traditional sprouted urad ulundhu kali mix in 200 g set of 2 pouches.",
+      "variants": [
+        {
+          "id": "prod-ulundhu-kali-v1",
+          "productId": "prod-ulundhu-kali",
+          "sku": "AU-201",
+          "sizeLabel": "200 g (Set of 2)",
+          "volumeMl": 200,
+          "weightGrams": 235,
+          "boxDimensionsCm": {
+            "l": 16,
+            "w": 7,
+            "h": 23
+          },
+          "mrpPaise": 16100,
+          "pricePaise": 14000,
+          "costPaise": 9100,
+          "barcode": "8908012AU201",
+          "onHand": 52,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "id": "prod-kavuni-kali",
+      "slug": "karuppu-kavuni-sprouted-ulundhan-kali-mix",
+      "categorySlug": "sprouted-mixes",
+      "useType": "sprouted_mixes",
+      "nameEn": "Karuppu Kavuni Sprouted Ulundhan Kali Mix",
+      "nameTa": "கருப்பு கவுனி முளைகட்டிய உளுந்தங்களி மாவு",
+      "shortTagEn": "Black Kavuni Rice + Sprouted Urad · 200 g (Set of 2)",
+      "shortTagTa": "கருப்பு கவுனி அரிசி + முளைகட்டிய உளுந்து · 200g",
+      "descriptionEn": "Black kavuni rice with sprouted urad. A traditional kali mix with a rich, earthy taste and antioxidant anthocyanins.",
+      "descriptionTa": "பாரம்பரிய கருப்பு கவுனி அரிசி மற்றும் முளைகட்டிய உளுந்து சேர்ந்த செழுமையான சத்து நிறைந்த களி மாவு.",
+      "benefitsEn": [
+        "Heirloom Karuppu Kavuni rice blended with sprouted urad dal",
+        "Naturally rich in dietary fibre and deep roasted aroma",
+        "Set of 2 home-made 200 g pouches (AU-202)"
+      ],
+      "benefitsTa": [
+        "பாரம்ரிய கருப்பு கவுனி அரிசி மற்றும் முளைகட்டிய உளுந்தின் கூட்டுச் சத்து",
+        "நார்ச்சத்து மற்றும் ஆன்டி-ஆக்ஸிடன்ட்கள் நிறைந்தது",
+        "200 கிராம் 2 பவுச் தொகுப்பு (AU-202)"
+      ],
+      "howToUseEn": "Cook with water for 8–10 minutes on low flame and finish with herbal jaggery and Chekku Gingelly Oil.",
+      "howToUseTa": "நீரில் கரைத்து சிறு தீயில் வேகவைத்து நாட்டுச்சர்க்கரை & நல்லெண்ணெய் சேர்த்து சுவைக்கவும்.",
+      "nutrition": {
+        "energyKcal": 368,
+        "totalFatG": 2,
+        "mufaG": 1,
+        "pufaG": 1,
+        "transFatG": 0
+      },
+      "storageEn": "Store tightly sealed in cool dry cabinet.",
+      "storageTa": "உலர்ந்த காற்றுப் புகாத இடத்தில் சேமிக்கவும்.",
+      "shelfLifeDays": 180,
+      "hsnCode": "1901",
+      "gstPercent": 5,
+      "attributes": {
+        "bestForEn": "Antioxidant Traditional Meal",
+        "bestForTa": "பாரம்பரிய சத்தான உணவு",
+        "strength": 4,
+        "purityBadgeEn": "Sprouted · Set of 2",
+        "purityBadgeTa": "கருப்பு கவுனி · 2 பவுச்"
+      },
+      "badges": [
+        "best_seller",
+        "new"
+      ],
+      "images": [
+        "/src/assets/images/brochure/au-202-karuppu-kavuni-kali-mix.jpg"
+      ],
+      "status": "live",
+      "rating": 4.9,
+      "reviewCount": 144,
+      "salesLast30Days": 0,
+      "seoTitle": "Karuppu Kavuni Sprouted Ulundhan Kali Mix (AU-202) | Aura",
+      "seoDescription": "Black kavuni rice with sprouted urad kali mix — 200 g set of 2 pouches.",
+      "variants": [
+        {
+          "id": "prod-kavuni-kali-v1",
+          "productId": "prod-kavuni-kali",
+          "sku": "AU-202",
+          "sizeLabel": "200 g (Set of 2)",
+          "volumeMl": 200,
+          "weightGrams": 235,
+          "boxDimensionsCm": {
+            "l": 16,
+            "w": 7,
+            "h": 23
+          },
+          "mrpPaise": 17300,
+          "pricePaise": 15000,
+          "costPaise": 9800,
+          "barcode": "8908012AU202",
+          "onHand": 44,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "id": "prod-ragi-malt",
+      "slug": "sprouted-ragi-malt",
+      "categorySlug": "sprouted-mixes",
+      "useType": "sprouted_mixes",
+      "nameEn": "Sprouted Ragi Malt",
+      "nameTa": "முளைகட்டிய கேழ்வரகு கூழ் மாவு",
+      "shortTagEn": "Sprouted Ragi + Nuts · 200 g (Set of 2 pouches)",
+      "shortTagTa": "நட்ஸ் & முளைகட்டிய ராகி · காலை சத்து பானம்",
+      "descriptionEn": "Sprouted ragi (finger millet) malt with nuts. A wholesome, calcium-rich start for your family’s morning.",
+      "descriptionTa": "முளைகட்டிய கேழ்வரகு மற்றும் பாதாம் முந்திரி நட்ஸ் சேர்ந்த சத்தான, சுவையான காலை பான மாவு.",
+      "benefitsEn": [
+        "Sprouted finger millet naturally unlocks iron & calcium absorption",
+        "Blended with roasted almonds, cashews & cardamom—no artificial flavour",
+        "Comes in a convenient 200 g set of 2 pouches (AU-203)"
+      ],
+      "benefitsTa": [
+        "கால்சியம் மற்றும் இரும்புச்சத்து எளிதில் கிடைக்க முளைகட்டிய கேழ்வரகு",
+        "பாதாம், முந்திரி & ஏலக்காய் சுவையுடன் குழந்தைகள் முதல் பெரியவர் வரை ஏற்றது",
+        "200 கிராம் 2 பவுச் தொகுப்பு (AU-203)"
+      ],
+      "howToUseEn": "Mix 2 tbsp in cold milk or water, bring to a gentle simmer for 3 minutes, and sweeten with Herbal Jaggery Powder.",
+      "howToUseTa": "பால் அல்லது நீரில் 2 ஸ்பூன் கலந்து 3 நிமிடம் கொதிக்க வைத்து நாட்டுச்சர்க்கரை சேர்த்துப் பருகவும்.",
+      "nutrition": {
+        "energyKcal": 382,
+        "totalFatG": 4,
+        "mufaG": 2,
+        "pufaG": 1,
+        "transFatG": 0
+      },
+      "storageEn": "Keep pouch tightly sealed in a cool pantry.",
+      "storageTa": "குளிர்ந்த உலர்ந்த இடத்தில் மூடி வைக்கவும்.",
+      "shelfLifeDays": 180,
+      "hsnCode": "1901",
+      "gstPercent": 5,
+      "attributes": {
+        "bestForEn": "Kids & Family Breakfast Drink",
+        "bestForTa": "காலை சத்து பானம்",
+        "strength": 2,
+        "purityBadgeEn": "Sprouted · Set of 2",
+        "purityBadgeTa": "நட்ஸ் கலந்தது · 2 பவுச்"
+      },
+      "badges": [
+        "new",
+        "offer"
+      ],
+      "images": [
+        "/src/assets/images/brochure/au-203-sprouted-ragi-malt.jpg"
+      ],
+      "status": "live",
+      "rating": 4.8,
+      "reviewCount": 118,
+      "salesLast30Days": 0,
+      "seoTitle": "Sprouted Ragi Malt (AU-203) | Aura Chekku",
+      "seoDescription": "Sprouted ragi finger millet malt with nuts in 200 g set of 2 pouches.",
+      "variants": [
+        {
+          "id": "prod-ragi-malt-v1",
+          "productId": "prod-ragi-malt",
+          "sku": "AU-203",
+          "sizeLabel": "200 g (Set of 2)",
+          "volumeMl": 200,
+          "weightGrams": 235,
+          "boxDimensionsCm": {
+            "l": 16,
+            "w": 7,
+            "h": 23
+          },
+          "mrpPaise": 17300,
+          "pricePaise": 15000,
+          "costPaise": 9800,
+          "barcode": "8908012AU203",
+          "onHand": 40,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "id": "prod-vendaya-kali",
+      "slug": "sprouted-vendaya-kali-mix",
+      "categorySlug": "sprouted-mixes",
+      "useType": "sprouted_mixes",
+      "nameEn": "Sprouted Vendaya Kali Mix",
+      "nameTa": "முளைகட்டிய வெந்தயக் களி மாவு",
+      "shortTagEn": "Sprouted Fenugreek Cooling Kali · 200 g (Set of 2)",
+      "shortTagTa": "உடல் சூட்டை தணிக்கும் வெந்தயக் களி · 200g",
+      "descriptionEn": "Sprouted vendhayam (fenugreek) kali mix, prepared in the traditional way for body cooling and gut harmony.",
+      "descriptionTa": "உடல் சூட்டைத் தணித்து செரிமானத்தை சீராக்கும் பாரம்பரிய முளைகட்டிய வெந்தயக் களி மாவு.",
+      "benefitsEn": [
+        "Traditional cooling Tamil Nadu breakfast packed with sprouted fenugreek",
+        "Zero synthetic bitterness suppressors or preservatives",
+        "Set of 2 sealed pouches of 200 g (AU-204)"
+      ],
+      "benefitsTa": [
+        "பாரம்பரிய முறையில் உடல் குளிர்ச்சி தரும் முளைகட்டிய வெந்தயக் களி",
+        "செயற்கை ரசாயனங்கள் எதுவும் சேர்க்கப்படாதது",
+        "200 கிராம் 2 பவுச் தொகுப்பு (AU-204)"
+      ],
+      "howToUseEn": "Stir with water until smooth, cook on low heat, and top generously with palm/herbal jaggery and Chekku Gingelly Oil.",
+      "howToUseTa": "தண்ணீரில் கரைத்து மிதமான தீயில் கிளறி வெல்லம் & நல்லெண்ணெயுடன் பரிமாறவும்.",
+      "nutrition": {
+        "energyKcal": 352,
+        "totalFatG": 3,
+        "mufaG": 1,
+        "pufaG": 1,
+        "transFatG": 0
+      },
+      "storageEn": "Keep sealed in a dry container away from steam.",
+      "storageTa": "ஈரமின்றி உலர்ந்த பாத்திரத்தில் மூடி வைக்கவும்.",
+      "shelfLifeDays": 180,
+      "hsnCode": "1901",
+      "gstPercent": 5,
+      "attributes": {
+        "bestForEn": "Body Cooling & Gut Health",
+        "bestForTa": "உடல் குளிர்ச்சி",
+        "strength": 4,
+        "purityBadgeEn": "Sprouted · Set of 2",
+        "purityBadgeTa": "முளைகட்டியது · 2 பவுச்"
+      },
+      "badges": [
+        "new"
+      ],
+      "images": [
+        "/src/assets/images/brochure/au-204-sprouted-vendaya-kali-mix.jpg"
+      ],
+      "status": "live",
+      "rating": 4.8,
+      "reviewCount": 92,
+      "salesLast30Days": 0,
+      "seoTitle": "Sprouted Vendaya Kali Mix (AU-204) | Aura Chekku",
+      "seoDescription": "Traditional sprouted fenugreek vendaya kali mix in 200 g set of 2 pouches.",
+      "variants": [
+        {
+          "id": "prod-vendaya-kali-v1",
+          "productId": "prod-vendaya-kali",
+          "sku": "AU-204",
+          "sizeLabel": "200 g (Set of 2)",
+          "volumeMl": 200,
+          "weightGrams": 235,
+          "boxDimensionsCm": {
+            "l": 16,
+            "w": 7,
+            "h": 23
+          },
+          "mrpPaise": 16100,
+          "pricePaise": 14000,
+          "costPaise": 9100,
+          "barcode": "8908012AU204",
+          "onHand": 34,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "id": "prod-herbal-jaggery",
+      "slug": "herbal-jaggery-powder",
+      "categorySlug": "pantry",
+      "useType": "pantry",
+      "nameEn": "Herbal Jaggery Powder",
+      "nameTa": "மூலிகை நாட்டுச்சர்க்கரை",
+      "shortTagEn": "Herbal Nattu Sarkarai · 400 g Zip-lock Pouch",
+      "shortTagTa": "சுக்கு & மூலிகைகள் கலந்த நாட்டுச்சர்க்கரை · 400g",
+      "descriptionEn": "Herbal nattu sarkarai (jaggery) powder blended with traditional immunity herbs and aromatic spices in a shelf-ready zip-lock pouch.",
+      "descriptionTa": "பாரம்பரிய மூலிகைகள் மற்றும் நறுமணப் பொருட்கள் கலந்த சுத்தமான நாட்டுச்சர்க்கரை 400 கிராம் ஜிப்-லாக் பவுச்.",
+      "benefitsEn": [
+        "Unrefined sugarcane jaggery infused with dry ginger, tulsi & herbs",
+        "Ideal natural sweetener for coffee, ragi malt, kali, and panagam",
+        "Resealable 400 g zip-lock standee pouch (AU-205)"
+      ],
+      "benefitsTa": [
+        "சுக்கு, துளசி & பாரம்பரிய மூலிகைகள் கலந்த ரசாயனமில்லா இனிப்பு",
+        "காபி, கேழ்வரகு கூழ் மற்றும் களி உணவுகளுக்கு மிக உகந்தது",
+        "400 கிராம் ஜிப்-லாக் பவுச் (AU-205)"
+      ],
+      "howToUseEn": "Stir 1–2 tsp into warm milk, filter coffee, herbal tea, or drizzle over cooked kali mixes.",
+      "howToUseTa": "சூடான பால், காபி, தேநீர் அல்லது களியுடன் 1–2 ஸ்பூன் சேர்த்துப் பயன்படுத்தவும்.",
+      "nutrition": {
+        "energyKcal": 383,
+        "totalFatG": 0,
+        "mufaG": 0,
+        "pufaG": 0,
+        "transFatG": 0
+      },
+      "storageEn": "Zip lock tightly after every scoop to keep crystals free-flowing.",
+      "storageTa": "ஒவ்வொரு முறையும் ஜிப்-லாக்கை இறுக்கமாக மூடி வைக்கவும்.",
+      "shelfLifeDays": 270,
+      "hsnCode": "1701",
+      "gstPercent": 5,
+      "attributes": {
+        "bestForEn": "Tea, Coffee & Kali Sweetener",
+        "bestForTa": "தேநீர் & களி இனிப்பு",
+        "strength": 3,
+        "purityBadgeEn": "Herbal · Zip-Lock",
+        "purityBadgeTa": "மூலிகை · 400g"
+      },
+      "badges": [
+        "best_seller",
+        "offer"
+      ],
+      "images": [
+        "/src/assets/images/brochure/au-205-herbal-jaggery-powder.jpg"
+      ],
+      "status": "live",
+      "rating": 4.9,
+      "reviewCount": 185,
+      "salesLast30Days": 0,
+      "seoTitle": "Herbal Jaggery Powder 400g (AU-205) | Aura Chekku",
+      "seoDescription": "Herbal nattu sarkarai jaggery powder blended with traditional herbs and spices.",
+      "variants": [
+        {
+          "id": "prod-herbal-jaggery-v1",
+          "productId": "prod-herbal-jaggery",
+          "sku": "AU-205",
+          "sizeLabel": "400 g",
+          "volumeMl": 400,
+          "weightGrams": 435,
+          "boxDimensionsCm": {
+            "l": 16,
+            "w": 7,
+            "h": 23
+          },
+          "mrpPaise": 10900,
+          "pricePaise": 9500,
+          "costPaise": 6200,
+          "barcode": "8908012AU205",
+          "onHand": 68,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "id": "prod-health-mix",
+      "slug": "health-mix",
+      "categorySlug": "pantry",
+      "useType": "pantry",
+      "nameEn": "Health Mix",
+      "nameTa": "பாரம்பரிய சத்துமாவு",
+      "shortTagEn": "40+ Natural Millets, Grains & Nuts · 200 g Pouch",
+      "shortTagTa": "40+ சிறுதானியங்கள் & பருப்புகள் · 200g சத்துமாவு",
+      "descriptionEn": "Traditional multi-millet health mix made with 40+ natural ingredients, sprouted grains, pulses, and nuts for high protein and fibre.",
+      "descriptionTa": "40-க்கும் மேற்பட்ட சிறுதானியங்கள், தானியங்கள் மற்றும் பாதாம் முந்திரி பருப்புகளால் தயாரிக்கப்பட்ட பாரம்பரிய சத்துமாவு.",
+      "benefitsEn": [
+        "40+ slow-roasted millets, grains, nuts & natural spices",
+        "High protein & high fibre multi-millet formula with zero preservatives",
+        "Resealable 200 g zip-lock standee pouch (AU-206)"
+      ],
+      "benefitsTa": [
+        "40+ சிறுதானியங்கள், பயறு வகைகள் மற்றும் நட்ஸ் சேர்ந்த முழுமையான சத்து",
+        "புரதம் & நார்ச்சத்து நிறைந்த செயற்கை நிறமி இல்லாத தயாரிப்பு",
+        "200 கிராம் ஜிப்-லாக் பவுச் (AU-206)"
+      ],
+      "howToUseEn": "Whisk 2 tbsp into 200 ml water or milk, simmer 4 minutes while stirring, and sweeten with Herbal Jaggery Powder.",
+      "howToUseTa": "200 மி.லி பால் அல்லது நீரில் 2 ஸ்பூன் கலந்து 4 நிமிடம் கொதிக்க வைத்து பரிமாறவும்.",
+      "nutrition": {
+        "energyKcal": 392,
+        "totalFatG": 5,
+        "mufaG": 2,
+        "pufaG": 2,
+        "transFatG": 0
+      },
+      "storageEn": "Close zip-lock seal tightly after use; refrigerate or keep in a cool cabinet.",
+      "storageTa": "பயன்படுத்திய பின் ஜிப்-லாக் பையை நன்கு மூடி சேமிக்கவும்.",
+      "shelfLifeDays": 180,
+      "hsnCode": "1901",
+      "gstPercent": 5,
+      "attributes": {
+        "bestForEn": "Daily Family Nutrition Drink",
+        "bestForTa": "குடும்ப தினசரி சத்துபானம்",
+        "strength": 3,
+        "purityBadgeEn": "40+ Multi-Millet",
+        "purityBadgeTa": "40+ பொருட்கள் · 200g"
+      },
+      "badges": [
+        "best_seller",
+        "few_left"
+      ],
+      "images": [
+        "/src/assets/images/brochure/au-206-health-mix.jpg"
+      ],
+      "status": "live",
+      "rating": 5,
+      "reviewCount": 204,
+      "salesLast30Days": 0,
+      "seoTitle": "AURA 40+ Ingredient Health Mix 200g (AU-206) | Aura Chekku",
+      "seoDescription": "Traditional multi-millet health mix with 40+ natural ingredients, grains and nuts.",
+      "variants": [
+        {
+          "id": "prod-health-mix-v1",
+          "productId": "prod-health-mix",
+          "sku": "AU-206",
+          "sizeLabel": "200 g",
+          "volumeMl": 200,
+          "weightGrams": 235,
+          "boxDimensionsCm": {
+            "l": 16,
+            "w": 7,
+            "h": 23
+          },
+          "mrpPaise": 17300,
+          "pricePaise": 15000,
+          "costPaise": 9800,
+          "barcode": "8908012AU206",
+          "onHand": 6,
+          "reserved": 0,
+          "minLevel": 12,
+          "isActive": true
+        }
+      ]
+    }
+  ],
+  "batches": [
+    {
+      "id": "batch-1",
+      "batchNumber": "BATCH-CC-2612",
+      "productId": "prod-coconut",
+      "productNameEn": "Chekku Coconut Oil",
+      "variantId": "prod-coconut-v1",
+      "sizeLabel": "1 L",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 41,
+      "qtyAvailable": 15,
+      "labReportUrl": "/api/v1/batches/BATCH-CC-2610/report",
+      "labSummary": {
+        "ffaPercent": "0.18%",
+        "peroxideValue": "1.2 meq/kg",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-2",
+      "batchNumber": "BATCH-CC-2611-3",
+      "productId": "prod-coconut",
+      "productNameEn": "Chekku Coconut Oil",
+      "variantId": "prod-coconut-v1",
+      "sizeLabel": "1 L",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 47,
+      "qtyAvailable": 32,
+      "labReportUrl": "/api/v1/batches/BATCH-CC-2611-3/report",
+      "labSummary": {
+        "ffaPercent": "0.15%",
+        "peroxideValue": "0.9 meq/kg",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-3",
+      "batchNumber": "BATCH-CC-2614",
+      "productId": "prod-coconut",
+      "productNameEn": "Chekku Coconut Oil",
+      "variantId": "prod-coconut-v2",
+      "sizeLabel": "500 mL",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 46,
+      "qtyAvailable": 21,
+      "labReportUrl": "/api/v1/batches/BATCH-CC-2610/report",
+      "labSummary": {
+        "ffaPercent": "0.18%",
+        "peroxideValue": "1.2 meq/kg",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-4",
+      "batchNumber": "BATCH-CC-2611-5",
+      "productId": "prod-coconut",
+      "productNameEn": "Chekku Coconut Oil",
+      "variantId": "prod-coconut-v2",
+      "sizeLabel": "500 mL",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 54,
+      "qtyAvailable": 39,
+      "labReportUrl": "/api/v1/batches/BATCH-CC-2611-5/report",
+      "labSummary": {
+        "ffaPercent": "0.15%",
+        "peroxideValue": "0.9 meq/kg",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-5",
+      "batchNumber": "BATCH-GN-2610",
+      "productId": "prod-groundnut",
+      "productNameEn": "Chekku Groundnut Oil",
+      "variantId": "prod-groundnut-v1",
+      "sizeLabel": "1 L",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 44,
+      "qtyAvailable": 19,
+      "labReportUrl": "/api/v1/batches/BATCH-GN-2610/report",
+      "labSummary": {
+        "ffaPercent": "0.18%",
+        "peroxideValue": "1.2 meq/kg",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-6",
+      "batchNumber": "BATCH-GN-2611-7",
+      "productId": "prod-groundnut",
+      "productNameEn": "Chekku Groundnut Oil",
+      "variantId": "prod-groundnut-v1",
+      "sizeLabel": "1 L",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 52,
+      "qtyAvailable": 37,
+      "labReportUrl": "/api/v1/batches/BATCH-GN-2611-7/report",
+      "labSummary": {
+        "ffaPercent": "0.15%",
+        "peroxideValue": "0.9 meq/kg",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-7",
+      "batchNumber": "BATCH-GN-2610",
+      "productId": "prod-groundnut",
+      "productNameEn": "Chekku Groundnut Oil",
+      "variantId": "prod-groundnut-v2",
+      "sizeLabel": "500 mL",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 50,
+      "qtyAvailable": 25,
+      "labReportUrl": "/api/v1/batches/BATCH-GN-2610/report",
+      "labSummary": {
+        "ffaPercent": "0.18%",
+        "peroxideValue": "1.2 meq/kg",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-8",
+      "batchNumber": "BATCH-GN-2611-9",
+      "productId": "prod-groundnut",
+      "productNameEn": "Chekku Groundnut Oil",
+      "variantId": "prod-groundnut-v2",
+      "sizeLabel": "500 mL",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 62,
+      "qtyAvailable": 47,
+      "labReportUrl": "/api/v1/batches/BATCH-GN-2611-9/report",
+      "labSummary": {
+        "ffaPercent": "0.15%",
+        "peroxideValue": "0.9 meq/kg",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-9",
+      "batchNumber": "BATCH-SE-2612",
+      "productId": "prod-sesame",
+      "productNameEn": "Chekku Gingelly Oil",
+      "variantId": "prod-sesame-v1",
+      "sizeLabel": "1 L",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Tindivanam Farms, TN",
+      "qtyMade": 40,
+      "qtyAvailable": 15,
+      "labReportUrl": "/api/v1/batches/BATCH-SE-2610/report",
+      "labSummary": {
+        "ffaPercent": "0.18%",
+        "peroxideValue": "1.2 meq/kg",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-10",
+      "batchNumber": "BATCH-SE-2611-11",
+      "productId": "prod-sesame",
+      "productNameEn": "Chekku Gingelly Oil",
+      "variantId": "prod-sesame-v1",
+      "sizeLabel": "1 L",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Tindivanam Farms, TN",
+      "qtyMade": 44,
+      "qtyAvailable": 29,
+      "labReportUrl": "/api/v1/batches/BATCH-SE-2611-11/report",
+      "labSummary": {
+        "ffaPercent": "0.15%",
+        "peroxideValue": "0.9 meq/kg",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-11",
+      "batchNumber": "BATCH-SE-2614",
+      "productId": "prod-sesame",
+      "productNameEn": "Chekku Gingelly Oil",
+      "variantId": "prod-sesame-v2",
+      "sizeLabel": "500 mL",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Tindivanam Farms, TN",
+      "qtyMade": 45,
+      "qtyAvailable": 20,
+      "labReportUrl": "/api/v1/batches/BATCH-SE-2610/report",
+      "labSummary": {
+        "ffaPercent": "0.18%",
+        "peroxideValue": "1.2 meq/kg",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-12",
+      "batchNumber": "BATCH-SE-2611-13",
+      "productId": "prod-sesame",
+      "productNameEn": "Chekku Gingelly Oil",
+      "variantId": "prod-sesame-v2",
+      "sizeLabel": "500 mL",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Tindivanam Farms, TN",
+      "qtyMade": 53,
+      "qtyAvailable": 38,
+      "labReportUrl": "/api/v1/batches/BATCH-SE-2611-13/report",
+      "labSummary": {
+        "ffaPercent": "0.15%",
+        "peroxideValue": "0.9 meq/kg",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-13",
+      "batchNumber": "BATCH-UK-2616",
+      "productId": "prod-ulundhu-kali",
+      "productNameEn": "Sprouted Ulundhu Kali Mix",
+      "variantId": "prod-ulundhu-kali-v1",
+      "sizeLabel": "200 g (Set of 2)",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 43,
+      "qtyAvailable": 18,
+      "labReportUrl": "/api/v1/batches/BATCH-UK-2610/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 4.2%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-14",
+      "batchNumber": "BATCH-UK-2611-15",
+      "productId": "prod-ulundhu-kali",
+      "productNameEn": "Sprouted Ulundhu Kali Mix",
+      "variantId": "prod-ulundhu-kali-v1",
+      "sizeLabel": "200 g (Set of 2)",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 49,
+      "qtyAvailable": 34,
+      "labReportUrl": "/api/v1/batches/BATCH-UK-2611-15/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 3.9%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-15",
+      "batchNumber": "BATCH-KK-2610",
+      "productId": "prod-kavuni-kali",
+      "productNameEn": "Karuppu Kavuni Sprouted Ulundhan Kali Mix",
+      "variantId": "prod-kavuni-kali-v1",
+      "sizeLabel": "200 g (Set of 2)",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 40,
+      "qtyAvailable": 15,
+      "labReportUrl": "/api/v1/batches/BATCH-KK-2610/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 4.2%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-16",
+      "batchNumber": "BATCH-KK-2611-17",
+      "productId": "prod-kavuni-kali",
+      "productNameEn": "Karuppu Kavuni Sprouted Ulundhan Kali Mix",
+      "variantId": "prod-kavuni-kali-v1",
+      "sizeLabel": "200 g (Set of 2)",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 44,
+      "qtyAvailable": 29,
+      "labReportUrl": "/api/v1/batches/BATCH-KK-2611-17/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 3.9%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-17",
+      "batchNumber": "BATCH-RM-2612",
+      "productId": "prod-ragi-malt",
+      "productNameEn": "Sprouted Ragi Malt",
+      "variantId": "prod-ragi-malt-v1",
+      "sizeLabel": "200 g (Set of 2)",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 39,
+      "qtyAvailable": 14,
+      "labReportUrl": "/api/v1/batches/BATCH-RM-2610/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 4.2%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-18",
+      "batchNumber": "BATCH-RM-2611-19",
+      "productId": "prod-ragi-malt",
+      "productNameEn": "Sprouted Ragi Malt",
+      "variantId": "prod-ragi-malt-v1",
+      "sizeLabel": "200 g (Set of 2)",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 41,
+      "qtyAvailable": 26,
+      "labReportUrl": "/api/v1/batches/BATCH-RM-2611-19/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 3.9%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-19",
+      "batchNumber": "BATCH-VK-2614",
+      "productId": "prod-vendaya-kali",
+      "productNameEn": "Sprouted Vendaya Kali Mix",
+      "variantId": "prod-vendaya-kali-v1",
+      "sizeLabel": "200 g (Set of 2)",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 36,
+      "qtyAvailable": 11,
+      "labReportUrl": "/api/v1/batches/BATCH-VK-2610/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 4.2%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-20",
+      "batchNumber": "BATCH-VK-2611-21",
+      "productId": "prod-vendaya-kali",
+      "productNameEn": "Sprouted Vendaya Kali Mix",
+      "variantId": "prod-vendaya-kali-v1",
+      "sizeLabel": "200 g (Set of 2)",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 38,
+      "qtyAvailable": 23,
+      "labReportUrl": "/api/v1/batches/BATCH-VK-2611-21/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 3.9%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-21",
+      "batchNumber": "BATCH-HJ-2616",
+      "productId": "prod-herbal-jaggery",
+      "productNameEn": "Herbal Jaggery Powder",
+      "variantId": "prod-herbal-jaggery-v1",
+      "sizeLabel": "400 g",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 48,
+      "qtyAvailable": 23,
+      "labReportUrl": "/api/v1/batches/BATCH-HJ-2610/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 4.2%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-22",
+      "batchNumber": "BATCH-HJ-2611-23",
+      "productId": "prod-herbal-jaggery",
+      "productNameEn": "Herbal Jaggery Powder",
+      "variantId": "prod-herbal-jaggery-v1",
+      "sizeLabel": "400 g",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 60,
+      "qtyAvailable": 45,
+      "labReportUrl": "/api/v1/batches/BATCH-HJ-2611-23/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 3.9%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    },
+    {
+      "id": "batch-23",
+      "batchNumber": "BATCH-HM-2610",
+      "productId": "prod-health-mix",
+      "productNameEn": "Health Mix",
+      "variantId": "prod-health-mix-v1",
+      "sizeLabel": "200 g",
+      "pressedOn": "2026-10-08",
+      "bestBefore": "2027-04-08",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 27,
+      "qtyAvailable": 2,
+      "labReportUrl": "/api/v1/batches/BATCH-HM-2610/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 4.2%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.04%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "near_expiry"
+    },
+    {
+      "id": "batch-24",
+      "batchNumber": "BATCH-HM-2611-25",
+      "productId": "prod-health-mix",
+      "productNameEn": "Health Mix",
+      "variantId": "prod-health-mix-v1",
+      "sizeLabel": "200 g",
+      "pressedOn": "2026-11-05",
+      "bestBefore": "2027-05-05",
+      "seedSource": "Pollachi Farms, TN",
+      "qtyMade": 19,
+      "qtyAvailable": 4,
+      "labReportUrl": "/api/v1/batches/BATCH-HM-2611-25/report",
+      "labSummary": {
+        "ffaPercent": "Moisture 3.9%",
+        "peroxideValue": "Zero Preservatives",
+        "moisturePercent": "0.03%",
+        "adulterationTest": "Passed — 0% Mineral/Argemone Oil",
+        "testedLab": "Coimbatore NABL Certified Food Lab"
+      },
+      "status": "active"
+    }
+  ],
+  "stockMovements": [
+    {
+      "id": "sm-1795052060264-05i",
+      "variantId": "prod-coconut-v1",
+      "sku": "AU-101",
+      "productName": "Chekku Coconut Oil (1 L)",
+      "batchNumber": "BATCH-CC-2612",
+      "type": "order",
+      "qty": -1,
+      "reason": "Order AURA-2026-1046",
+      "orderId": "ord-1795052060264",
+      "staffName": "System",
+      "createdAt": "2026-11-19T01:34:20.264Z"
+    },
+    {
+      "id": "sm-1795052060264-7hl",
+      "variantId": "var-castor-500",
+      "sku": "ACM-CAS-500",
+      "productName": "Wood-Pressed Castor Oil (500 mL)",
+      "batchNumber": "MILL-ACMCAS500-261119",
+      "type": "order",
+      "qty": -2,
+      "reason": "Order AURA-2026-1046",
+      "orderId": "ord-1795052060264",
+      "staffName": "System",
+      "createdAt": "2026-11-19T01:34:20.264Z"
+    }
+  ],
+  "stockReservations": [
+    {
+      "id": "resv-1795052060255",
+      "cartToken": "cart-1795052060247",
+      "items": [
+        {
+          "variantId": "var-castor-500",
+          "batchId": "batch-auto-var-castor-500",
+          "qty": 2
+        },
+        {
+          "variantId": "prod-coconut-v1",
+          "batchId": "batch-1",
+          "qty": 1
+        }
+      ],
+      "expiresAt": "2026-11-19T01:44:20.255Z",
+      "status": "converted"
+    }
+  ],
+  "customers": [
+    {
+      "id": "cust-fb-fb-cloud-cus",
+      "uid": "fb-cloud-cust-1",
+      "name": "Cloud Synced Buyer",
+      "email": "cloud@example.com",
+      "phone": "+919123456789",
+      "photoURL": "",
+      "language": "en",
+      "group": "Regular",
+      "walletPaise": 0,
+      "auraPoints": 50,
+      "referralCode": "AURA3536",
+      "totalOrders": 0,
+      "totalSpentPaise": 0,
+      "failedCodCount": 0,
+      "codAllowed": true,
+      "marketingConsent": true,
+      "blocked": false,
+      "notes": "Synced from Firebase Firestore",
+      "city": "Madurai",
+      "pincode": "625001",
+      "createdAt": "2026-11-19T01:34:20.289Z"
+    },
+    {
+      "id": "cust-fb-fb-test-uid-",
+      "uid": "fb-test-uid-999",
+      "name": "Karthik Sundaram",
+      "phone": "+919876543210",
+      "email": "testbuyer@example.com",
+      "language": "en",
+      "group": "Regular",
+      "walletPaise": 0,
+      "auraPoints": 133,
+      "referralCode": "AURA4243",
+      "totalOrders": 2,
+      "totalSpentPaise": 83000,
+      "failedCodCount": 0,
+      "codAllowed": true,
+      "marketingConsent": true,
+      "consentAt": "2026-11-19T01:34:20.241Z",
+      "blocked": false,
+      "notes": "Signed in via Firebase (phone)",
+      "city": "Madurai",
+      "pincode": "625001",
+      "createdAt": "2026-11-19T01:34:20.241Z",
+      "lastOrderDate": "2026-11-19T09:22:12.739Z"
+    }
+  ],
+  "addresses": [],
+  "orders": [
+    {
+      "id": "ord-1795080132739",
+      "orderNumber": "AURA-2026-1047",
+      "invoiceNumber": "INV-2627-01047",
+      "customerId": "cust-fb-fb-test-uid-",
+      "uid": "fb-test-uid-999",
+      "customerName": "Karthik Sundaram",
+      "customerEmail": "testbuyer@example.com",
+      "customerPhone": "+919876543210",
+      "address": {
+        "name": "Verification Tester",
+        "phone": "+919876543210",
+        "line1": "123 West Masi Street",
+        "city": "Madurai",
+        "state": "Tamil Nadu",
+        "pincode": "625001",
+        "customerId": "cust-fb-fb-test-uid-",
+        "id": "addr-1795080132739"
+      },
+      "isInsideMadurai": true,
+      "delhiveryZone": "Zone A · Inside Madurai (Free Local Mill Delivery)",
+      "status": "confirmed",
+      "paymentStatus": "paid",
+      "paymentMethod": "direct",
+      "subtotalPaise": 0,
+      "comboDiscountPaise": 0,
+      "couponDiscountPaise": 0,
+      "walletUsedPaise": 0,
+      "pointsUsed": 0,
+      "pointsDiscountPaise": 0,
+      "shippingPaise": 0,
+      "codFeePaise": 0,
+      "taxableValuePaise": 0,
+      "taxPaise": 0,
+      "roundOffPaise": 0,
+      "totalPaise": 0,
+      "source": "website",
+      "utmSource": "direct",
+      "notes": "",
+      "courierName": "Madurai Local Mill Delivery (FREE)",
+      "packingChecklist": {
+        "rightItems": false,
+        "leakProofSeal": false,
+        "packingPhotoUrl": "",
+        "invoiceInside": false
+      },
+      "items": [],
+      "events": [
+        {
+          "id": "ev-1795080132739-1",
+          "type": "placed",
+          "message": "Order placed directly on storefront",
+          "actor": "customer",
+          "actorName": "Karthik Sundaram",
+          "createdAt": "2026-11-19T09:22:12.739Z"
+        },
+        {
+          "id": "ev-1795080132739-2",
+          "type": "confirmed",
+          "message": "Order confirmed & queued for fresh packing",
+          "actor": "system",
+          "actorName": "Aura Mill",
+          "createdAt": "2026-11-19T09:22:12.739Z"
+        }
+      ],
+      "placedAt": "2026-11-19T09:22:12.739Z",
+      "updatedAt": "2026-11-19T09:22:12.739Z"
+    },
+    {
+      "id": "ord-1795052060264",
+      "orderNumber": "AURA-2026-1046",
+      "invoiceNumber": "INV-2627-01046",
+      "customerId": "cust-fb-fb-test-uid-",
+      "uid": "fb-test-uid-999",
+      "customerName": "Karthik Sundaram",
+      "customerEmail": "testbuyer@example.com",
+      "customerPhone": "+919876543210",
+      "address": {
+        "id": "addr-1",
+        "customerId": "cust-fb-fb-test-uid-",
+        "name": "Karthik Sundaram",
+        "phone": "+919876543210",
+        "line1": "42 Anna Nagar Main Road",
+        "line2": "Near Suguna Store",
+        "landmark": "Suguna Store",
+        "city": "Madurai",
+        "state": "Tamil Nadu",
+        "pincode": "625020",
+        "isDefault": true
+      },
+      "isInsideMadurai": true,
+      "delhiveryZone": "Zone A · Inside Madurai (Free Local Mill Delivery)",
+      "status": "confirmed",
+      "paymentStatus": "paid",
+      "paymentMethod": "upi",
+      "subtotalPaise": 83000,
+      "comboDiscountPaise": 0,
+      "couponDiscountPaise": 0,
+      "walletUsedPaise": 0,
+      "pointsUsed": 0,
+      "pointsDiscountPaise": 0,
+      "shippingPaise": 0,
+      "codFeePaise": 0,
+      "taxableValuePaise": 79048,
+      "taxPaise": 3952,
+      "roundOffPaise": 0,
+      "totalPaise": 83000,
+      "source": "website",
+      "utmSource": "direct",
+      "notes": "",
+      "courierName": "Madurai Local Mill Delivery (FREE)",
+      "packingChecklist": {
+        "rightItems": false,
+        "leakProofSeal": false,
+        "packingPhotoUrl": "",
+        "invoiceInside": false
+      },
+      "items": [
+        {
+          "id": "oi-1795052060264-var-castor-500",
+          "productId": "prod-test-upcoming-1",
+          "variantId": "var-castor-500",
+          "batchId": "batch-auto-var-castor-500",
+          "batchNumber": "MILL-ACMCAS500-261119",
+          "nameEn": "Wood-Pressed Castor Oil",
+          "nameTa": "மரச்செக்கு விளக்கெண்ணெய்",
+          "sizeLabel": "500 mL",
+          "image": "/src/assets/images/brochure/au-101-chekku-coconut-oil-1l.jpg",
+          "qty": 2,
+          "unitPricePaise": 22000,
+          "costPaise": 15000,
+          "hsnCode": "1513",
+          "gstPercent": 5,
+          "taxPaise": 2095
+        },
+        {
+          "id": "oi-1795052060264-prod-coconut-v1",
+          "productId": "prod-coconut",
+          "variantId": "prod-coconut-v1",
+          "batchId": "batch-1",
+          "batchNumber": "BATCH-CC-2612",
+          "nameEn": "Chekku Coconut Oil",
+          "nameTa": "செக்கு தேங்காய் எண்ணெய்",
+          "sizeLabel": "1 L",
+          "image": "/src/assets/images/brochure/au-101-chekku-coconut-oil-1l.jpg",
+          "qty": 1,
+          "unitPricePaise": 39000,
+          "costPaise": 26500,
+          "hsnCode": "1513",
+          "gstPercent": 5,
+          "taxPaise": 1857
+        }
+      ],
+      "events": [
+        {
+          "id": "ev-1795052060264-1",
+          "type": "placed",
+          "message": "Order placed via UPI",
+          "actor": "customer",
+          "actorName": "Karthik Sundaram",
+          "createdAt": "2026-11-19T01:34:20.264Z"
+        },
+        {
+          "id": "ev-1795052060264-2",
+          "type": "confirmed",
+          "message": "Payment captured & confirmed",
+          "actor": "system",
+          "actorName": "Razorpay",
+          "createdAt": "2026-11-19T01:34:20.264Z"
+        }
+      ],
+      "placedAt": "2026-11-19T01:34:20.264Z",
+      "updatedAt": "2026-11-19T01:34:20.264Z"
+    }
+  ],
+  "courierPartners": [
+    {
+      "id": "cour-delhivery",
+      "code": "delhivery",
+      "name": "Delhivery Surface (Business Rate)",
+      "isActive": true,
+      "priority": 1,
+      "accountStatus": "connected",
+      "pickupAddress": "85, E Masi St, Kamarajar Salai, Madurai Main, Madurai, TN 625001",
+      "pickupPincode": "625001",
+      "walletBalancePaise": 0,
+      "baseRatePaise": 7800,
+      "per500gPaise": 2550,
+      "avgDeliveryDays": 3,
+      "failureRatePercent": 0,
+      "damageRatePercent": 0,
+      "avgCostPaise": 7800
+    },
+    {
+      "id": "cour-dtdc",
+      "code": "dtdc",
+      "name": "Delhivery Express Air",
+      "isActive": true,
+      "priority": 2,
+      "accountStatus": "connected",
+      "pickupAddress": "85, E Masi St, Kamarajar Salai, Madurai Main, Madurai, TN 625001",
+      "pickupPincode": "625001",
+      "walletBalancePaise": 0,
+      "baseRatePaise": 10100,
+      "per500gPaise": 3300,
+      "avgDeliveryDays": 2,
+      "failureRatePercent": 0,
+      "damageRatePercent": 0,
+      "avgCostPaise": 10100
+    },
+    {
+      "id": "cour-shiprocket",
+      "code": "shiprocket",
+      "name": "Shiprocket Aggregator",
+      "isActive": true,
+      "priority": 3,
+      "accountStatus": "connected",
+      "pickupAddress": "85, E Masi St, Kamarajar Salai, Madurai Main, Madurai, TN 625001",
+      "pickupPincode": "625001",
+      "walletBalancePaise": 0,
+      "baseRatePaise": 8500,
+      "per500gPaise": 2400,
+      "avgDeliveryDays": 3.2,
+      "failureRatePercent": 0,
+      "damageRatePercent": 0,
+      "avgCostPaise": 8500
+    },
+    {
+      "id": "cour-indiapost",
+      "code": "indiapost",
+      "name": "India Post Parcel",
+      "isActive": false,
+      "priority": 4,
+      "accountStatus": "sandbox",
+      "pickupAddress": "85, E Masi St, Kamarajar Salai, Madurai Main, Madurai, TN 625001",
+      "pickupPincode": "625001",
+      "walletBalancePaise": 0,
+      "baseRatePaise": 6500,
+      "per500gPaise": 1800,
+      "avgDeliveryDays": 5.1,
+      "failureRatePercent": 0,
+      "damageRatePercent": 0,
+      "avgCostPaise": 6500
+    },
+    {
+      "id": "cour-local",
+      "code": "local",
+      "name": "Madurai Local Mill Delivery (FREE)",
+      "isActive": true,
+      "priority": 0,
+      "accountStatus": "connected",
+      "pickupAddress": "85, E Masi St, Kamarajar Salai, Madurai Main, Madurai, TN 625001",
+      "pickupPincode": "625001",
+      "walletBalancePaise": 0,
+      "baseRatePaise": 0,
+      "per500gPaise": 0,
+      "avgDeliveryDays": 1,
+      "failureRatePercent": 0,
+      "damageRatePercent": 0,
+      "avgCostPaise": 0
+    }
+  ],
+  "shippingRule": {
+    "freeAbovePaise": 149900,
+    "flatLocalPaise": 7800,
+    "flatNationalPaise": 12400,
+    "codEnabled": true,
+    "codFeePaise": 4000,
+    "codMaxOrderPaise": 500000,
+    "codAllowedPincodePrefixes": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "7",
+      "8"
+    ],
+    "blockedPincodes": [
+      "999999",
+      "110999"
+    ],
+    "selectionStrategy": "cheapest"
+  },
+  "shipments": [],
+  "codRemittances": [],
+  "claims": [],
+  "tickets": [],
+  "subscriptions": [],
+  "reviews": [
+    {
+      "id": "rev-1",
+      "productId": "prod-groundnut",
+      "customerName": "Lakshmi Narayanan",
+      "city": "Chennai",
+      "rating": 5,
+      "textEn": "The aroma while tempering mustard seeds takes me back to my grandmother’s kitchen in Pollachi. Zero foam while frying!",
+      "textTa": "கடுகு தாளிக்கும் போது வரும் மணம் அற்புதம். பொரிக்கும் போது நுரை வரவே இல்லை.",
+      "photos": [
+        "/src/assets/images/brochure/au-103-chekku-groundnut-oil-1l.jpg"
+      ],
+      "verifiedPurchase": true,
+      "status": "approved",
+      "createdAt": "2026-11-10T10:00:00Z"
+    },
+    {
+      "id": "rev-2",
+      "productId": "prod-sesame",
+      "customerName": "Karpagam V.",
+      "city": "Madurai",
+      "rating": 5,
+      "textEn": "Authentic chekku gingelly oil with deep classic taste. Voice review in Tamil recorded after 3rd bottle!",
+      "textTa": "மூன்றாவது முறையாக வாங்குகிறேன். பாரம்பரிய நல்லெண்ணெய் மணம் மிக அருமை!",
+      "photos": [
+        "/src/assets/images/brochure/au-105-chekku-gingelly-oil-1l.jpg"
+      ],
+      "isVoiceTamil": true,
+      "voiceDurationSec": 18,
+      "verifiedPurchase": true,
+      "status": "approved",
+      "createdAt": "2026-11-12T14:20:00Z"
+    },
+    {
+      "id": "rev-3",
+      "productId": "prod-kavuni-kali",
+      "customerName": "Dr. Anandhi R.",
+      "city": "Coimbatore",
+      "rating": 5,
+      "textEn": "The Karuppu Kavuni Sprouted Kali Mix and Herbal Jaggery make our family breakfast effortless and nourishing.",
+      "textTa": "கருப்பு கவுனி களி மாவு மற்றும் மூலிகை நாட்டுச்சர்க்கரை குடும்ப காலை உணவிற்கு அருமை.",
+      "photos": [
+        "/src/assets/images/brochure/au-202-karuppu-kavuni-kali-mix.jpg"
+      ],
+      "verifiedPurchase": true,
+      "status": "approved",
+      "createdAt": "2026-11-14T09:15:00Z"
+    }
+  ],
+  "poll": {
+    "id": "poll-fav-oil",
+    "questionEn": "Which AURA range staple rules your kitchen?",
+    "questionTa": "உங்கள் சமையலறையின் விருப்பமான ஆரா தயாரிப்பு எது?",
+    "options": [
+      {
+        "id": "opt-gn",
+        "productSlug": "chekku-groundnut-oil",
+        "labelEn": "Chekku Groundnut Oil",
+        "labelTa": "செக்கு கடலை எண்ணெய்",
+        "image": "/src/assets/images/brochure/au-103-chekku-groundnut-oil-1l.jpg",
+        "votes": 0
+      },
+      {
+        "id": "opt-se",
+        "productSlug": "chekku-gingelly-oil",
+        "labelEn": "Chekku Gingelly Oil",
+        "labelTa": "செக்கு நல்லெண்ணெய்",
+        "image": "/src/assets/images/brochure/au-105-chekku-gingelly-oil-1l.jpg",
+        "votes": 0
+      },
+      {
+        "id": "opt-cc",
+        "productSlug": "chekku-coconut-oil",
+        "labelEn": "Chekku Coconut Oil",
+        "labelTa": "செக்கு தேங்காய் எண்ணெய்",
+        "image": "/src/assets/images/brochure/au-101-chekku-coconut-oil-1l.jpg",
+        "votes": 0
+      },
+      {
+        "id": "opt-kk",
+        "productSlug": "karuppu-kavuni-sprouted-ulundhan-kali-mix",
+        "labelEn": "Karuppu Kavuni Kali Mix",
+        "labelTa": "கருப்பு கவுனி களி மாவு",
+        "image": "/src/assets/images/brochure/au-202-karuppu-kavuni-kali-mix.jpg",
+        "votes": 0
+      }
+    ],
+    "votedPhones": []
+  },
+  "blogPosts": [
+    {
+      "id": "blog-1",
+      "slug": "why-wooden-chekku-stays-cool",
+      "categoryEn": "Mill Craft",
+      "categoryTa": "செக்கு அறிவியல்",
+      "titleEn": "Why Vaagai Wood Keeps Cold-Pressed Oil Below 42°C",
+      "titleTa": "வாகை மரச்செக்கு ஏன் எண்ணெயை சூடேற்றாமல் ஆட்டுகிறது?",
+      "excerptEn": "Inside the physics of slow 14 RPM wooden crushing versus 200°C industrial expellers.",
+      "excerptTa": "14 சுற்றுகள் கொண்ட மரச்செக்கிற்கும் 200°C தொழிற்சாலை இயந்திரத்திற்கும் உள்ள வித்தியாசம்.",
+      "contentEn": [
+        "When oilseeds are crushed in high-speed steel expellers, friction pushes temperatures above 180°C—destroying natural tocopherols, phytosterols, and nutty aroma.",
+        "Our traditional Vaagai wood (Albizia lebbeck) mortar absorbs friction heat while turning at just 14 revolutions per minute. Every drop settles naturally for 48 hours without bleaching earth or hexane."
+      ],
+      "contentTa": [
+        "வேகமான இரும்பு எக்ஸ்பெல்லர்களில் ஆட்டும் போது 180°C வரை வெப்பம் உயர்ந்து இயற்கை வைட்டமின்கள் அழிந்துவிடும்.",
+        "பாரம்பரிய வாகை மர உரல் வெப்பத்தை உறிஞ்சி நிமிடத்திற்கு 14 சுற்றுகளில் மெதுவாக ஆட்டுவதால் சத்துக்கள் முழுமையாகக் கிடைக்கின்றன."
+      ],
+      "image": "/src/assets/images/hero_chekku_mill_1794881791871.jpg",
+      "readingMinutes": 4,
+      "publishedAt": "2026-11-08",
+      "relatedProductSlug": "chekku-groundnut-oil"
+    },
+    {
+      "id": "blog-2",
+      "slug": "kongu-groundnut-chutney-recipe",
+      "categoryEn": "Kitchen Recipe",
+      "categoryTa": "சமையல் குறிப்பு",
+      "titleEn": "Pollachi Grandmother’s Roasted Peanut & Gingelly Chutney",
+      "titleTa": "பொள்ளாச்சி பாட்டி கைப்பக்குவ வறுகடலை - நல்லெண்ணெய் சட்னி",
+      "excerptEn": "A 10-minute breakfast pairing where raw cold-pressed gingelly oil makes all the difference.",
+      "excerptTa": "இட்லி தோசைக்கு அட்டகாசமான சுத்தமான நல்லெண்ணெய் தாளிப்பு சட்னி.",
+      "contentEn": [
+        "Slow-roast skinless Pollachi peanuts in 1 tbsp Aura Chekku Groundnut Oil with dry red chillies and tamarind.",
+        "Finish the chutney with a generous swirl of raw Aura Chekku Gingelly Oil and crackling mustard seeds for deep nutty depth."
+      ],
+      "contentTa": [
+        "பொள்ளாச்சி நிலக்கடலையை ஒரு ஸ்பூன் ஆரா கடலை எண்ணெயில் பொன்னிறமாக வறுத்து வரமிளகாய், புளியுடன் அரைக்கவும்.",
+        "இறுதியில் பச்சை நல்லெண்ணெயில் கடுகு தாளித்து ஊற்றினால் மணமும் சுவையும் அள்ளும்."
+      ],
+      "image": "/src/assets/images/brochure/au-103-chekku-groundnut-oil-1l.jpg",
+      "readingMinutes": 3,
+      "publishedAt": "2026-11-11",
+      "relatedProductSlug": "chekku-gingelly-oil"
+    },
+    {
+      "id": "blog-3",
+      "slug": "how-to-read-oil-lab-report",
+      "categoryEn": "Purity Guide",
+      "categoryTa": "தர வழிகாட்டி",
+      "titleEn": "How to Read Your Bottle’s Batch Lab Report in 60 Seconds",
+      "titleTa": "உங்கள் பாட்டில் ஆய்வக அறிக்கையை 60 வினாடிகளில் சரிபார்ப்பது எப்படி?",
+      "excerptEn": "Understanding Free Fatty Acid (FFA), Peroxide Value, and why zero mineral oil matters.",
+      "excerptTa": "FFA அளவு, பெராக்சைடு மதிப்பு மற்றும் கலப்படமற்ற சோதனைகளை எளிதில் புரிந்துகொள்ளுங்கள்.",
+      "contentEn": [
+        "Every Aura bottle carries a batch stamp like BATCH-GN-2610. Scan the QR code or enter it on our Quality page to inspect FFA (<0.5% indicates fresh, clean seeds) and Peroxide Value (<2 meq/kg proves zero rancidity)."
+      ],
+      "contentTa": [
+        "ஒவ்வொரு ஆரா பாட்டிலிலும் உள்ள பேட்ச் எண்ணை எங்கள் தரச் சான்று பக்கத்தில் உள்ளிட்டு FFA மற்றும் பெராக்சைடு அளவுகளை நேரடியாகச் சரிபார்க்கலாம்."
+      ],
+      "image": "/src/assets/images/brochure/au-105-chekku-gingelly-oil-1l.jpg",
+      "readingMinutes": 5,
+      "publishedAt": "2026-11-14",
+      "relatedProductSlug": "chekku-coconut-oil"
+    }
+  ],
+  "siteConfig": {
+    "announcements": [
+      {
+        "id": "ann-1",
+        "textEn": "FREE Delivery Inside Madurai (625xxx) · Pan-India Delhivery Business Shipping Outside Madurai!",
+        "textTa": "மதுரைக்குள் (625xxx) இலவச டெலிவரி! வெளியிடங்களுக்கு Delhivery கூரியர் சேவை.",
+        "link": "/shop",
+        "bgColor": "#1F4D36",
+        "countdownEnd": "2026-11-22T01:19:49.127Z",
+        "isActive": true
+      },
+      {
+        "id": "ann-2",
+        "textEn": "Use code AURA10 for 10% OFF (up to ₹200) on Chekku Oils, Kali Mixes & Health Mix",
+        "textTa": "செக்கு எண்ணெய், களி மாவு & சத்துமாவு ஆர்டர்களுக்கு AURA10 குறியீட்டில் 10% தள்ளுபடி",
+        "link": "/offers",
+        "bgColor": "#1F4D36",
+        "isActive": true
+      }
+    ],
+    "heroSlides": [
+      {
+        "id": "slide-1",
+        "order": 1,
+        "headlineEn": "Pressed slow. Poured pure.",
+        "headlineTa": "மெதுவான ஆட்டல். சுத்தமான ஊற்றல்.",
+        "sublineEn": "Traditional wood-pressed chekku oils, sprouted kali mixes, herbal jaggery & 40+ millet health mix from our official 2026–27 range.",
+        "sublineTa": "மரச்செக்கு எண்ணெய்கள், முளைகட்டிய களி மாவு, மூலிகை நாட்டுச்சர்க்கரை & 40+ சத்துமாவு—நேரடியாக உங்கள் வீடு தேடி.",
+        "ctaTextEn": "Shop Brochure Range",
+        "ctaTextTa": "பொருட்கள் வாங்க",
+        "ctaLink": "/shop",
+        "desktopImage": "/src/assets/images/hero_chekku_mill_1794881791871.jpg",
+        "mobileImage": "/src/assets/images/hero_chekku_mill_1794881791871.jpg",
+        "altTextEn": "Traditional wooden chekku oil press extracting golden groundnut oil",
+        "altTextTa": "வாகை மரச்செக்கில் கடலை எண்ணெய் ஆட்டும் காட்சி",
+        "startDate": "2026-01-01",
+        "endDate": "2027-12-31",
+        "language": "both",
+        "abVariant": "A",
+        "views": 0,
+        "clicks": 0,
+        "ordersCount": 0,
+        "isActive": true,
+        "status": "published"
+      },
+      {
+        "id": "slide-2",
+        "order": 2,
+        "headlineEn": "From Madurai Mill to your pantry.",
+        "headlineTa": "மதுரை ஆலையிலிருந்து உங்கள் சமையலறைக்கு.",
+        "sublineEn": "Chekku Coconut, Groundnut & Gingelly Oils plus Sprouted Ulundhu, Karuppu Kavuni, Vendaya Kali & Ragi Malt.",
+        "sublineTa": "செக்கு தேங்காய், கடலை, நல்லெண்ணெய் மற்றும் முளைகட்டிய களி மாவு வகைகள்.",
+        "ctaTextEn": "Explore All 9 Items",
+        "ctaTextTa": "அனைத்தையும் பார்",
+        "ctaLink": "/shop",
+        "desktopImage": "/src/assets/images/hero_oil_bottles_1794881791733.jpg",
+        "mobileImage": "/src/assets/images/hero_oil_bottles_1794881791733.jpg",
+        "altTextEn": "Bottles of AURA Chekku Coconut, Groundnut, and Gingelly oils",
+        "altTextTa": "ஆரா செக்கு எண்ணெய் பாட்டில்கள்",
+        "startDate": "2026-01-01",
+        "endDate": "2027-12-31",
+        "language": "both",
+        "abVariant": "B",
+        "views": 0,
+        "clicks": 0,
+        "ordersCount": 0,
+        "isActive": true,
+        "status": "published"
+      },
+      {
+        "id": "slide-3",
+        "order": 3,
+        "headlineEn": "14 RPM wooden chekku. Pure cold-pressed.",
+        "headlineTa": "14 RPM மரச்செக்கு. சுத்தமான ஆட்டல்.",
+        "sublineEn": "Crafted from sun-dried Pollachi groundnuts, Tindivanam sesame, and ball copra at our Madurai store & mill.",
+        "sublineTa": "பொள்ளாச்சி நிலக்கடலை, திண்டிவனம் எள் மற்றும் கொப்பரை தேங்காயிலிருந்து ஆட்டப்பட்டது.",
+        "ctaTextEn": "See Our Chekku Process",
+        "ctaTextTa": "செக்கு செயல்முறை பார்",
+        "ctaLink": "/our-process",
+        "desktopImage": "/src/assets/images/product_groundnut_oil_1794881793093.jpg",
+        "mobileImage": "/src/assets/images/product_groundnut_oil_1794881793093.jpg",
+        "altTextEn": "Pure golden Chekku Groundnut Oil",
+        "altTextTa": "சுத்தமான கடலை எண்ணெய்",
+        "startDate": "2026-01-01",
+        "endDate": "2027-12-31",
+        "language": "both",
+        "abVariant": "A",
+        "views": 0,
+        "clicks": 0,
+        "ordersCount": 0,
+        "isActive": true,
+        "status": "published"
+      }
+    ],
+    "popups": [
+      {
+        "id": "pop-1",
+        "titleEn": "First press perks? Yes, please.",
+        "titleTa": "முதல் ஆட்டல் சலுகை வேண்டுமா?",
+        "cheekyLineEn": "Take ₹100 off your first pantry order of Chekku Oils, Sprouted Kali Mixes, or Herbal Jaggery.",
+        "cheekyLineTa": "முதல் ஆர்டரில் ₹100 தள்ளுபடி பெறுங்கள்.",
+        "couponCode": "FIRST100",
+        "trigger": "delay_12s",
+        "showCount": 0,
+        "signupCount": 0,
+        "isActive": true
+      }
+    ],
+    "flashSales": [
+      {
+        "id": "flash-1",
+        "titleEn": "Weekend Fresh Press Flash Sale",
+        "titleTa": "வார இறுதி புதிய செக்கு சிறப்பு சலுகை",
+        "productIds": [
+          "prod-coconut",
+          "prod-groundnut",
+          "prod-sesame",
+          "prod-ulundhu-kali"
+        ],
+        "discountPercent": 10,
+        "startsAt": "2026-01-01T00:00:00Z",
+        "endsAt": "2026-11-21T01:19:49.127Z",
+        "stockLimit": 100,
+        "soldCount": 0,
+        "badgeTextEn": "10% Flash Off",
+        "badgeTextTa": "10% தள்ளுபடி",
+        "isActive": false,
+        "approvalStatus": "approved"
+      }
+    ],
+    "coupons": [
+      {
+        "id": "cp-aura10",
+        "code": "AURA10",
+        "type": "percent",
+        "value": 10,
+        "minOrderPaise": 50000,
+        "maxDiscountPaise": 20000,
+        "usageLimit": 500,
+        "usedCount": 0,
+        "perCustomerLimit": 3,
+        "customerGroup": "All",
+        "firstOrderOnly": false,
+        "stackable": false,
+        "startsAt": "2026-01-01T00:00:00Z",
+        "endsAt": "2028-01-01T00:00:00Z",
+        "revenuePaise": 0,
+        "isActive": true,
+        "approvalStatus": "approved"
+      },
+      {
+        "id": "cp-first100",
+        "code": "FIRST100",
+        "type": "flat",
+        "value": 10000,
+        "minOrderPaise": 70000,
+        "maxDiscountPaise": 10000,
+        "usageLimit": 300,
+        "usedCount": 0,
+        "perCustomerLimit": 1,
+        "customerGroup": "All",
+        "firstOrderOnly": true,
+        "stackable": false,
+        "startsAt": "2026-01-01T00:00:00Z",
+        "endsAt": "2028-01-01T00:00:00Z",
+        "revenuePaise": 0,
+        "isActive": true,
+        "approvalStatus": "approved"
+      },
+      {
+        "id": "cp-pongal15",
+        "code": "PONGAL15",
+        "type": "percent",
+        "value": 15,
+        "minOrderPaise": 120000,
+        "maxDiscountPaise": 30000,
+        "usageLimit": 200,
+        "usedCount": 0,
+        "perCustomerLimit": 2,
+        "customerGroup": "All",
+        "firstOrderOnly": false,
+        "stackable": false,
+        "startsAt": "2026-01-01T00:00:00Z",
+        "endsAt": "2028-01-01T00:00:00Z",
+        "revenuePaise": 0,
+        "isActive": true,
+        "approvalStatus": "approved"
+      }
+    ],
+    "combos": [
+      {
+        "id": "combo-1",
+        "titleEn": "Family Pantry Bundle (3+ Packs Save 5%)",
+        "titleTa": "குடும்ப சேமிப்பு (3+ பொருட்களுக்கு 5% தள்ளுபடி)",
+        "ruleTextEn": "Optional bundle offer for 3 or more bottles or pouches",
+        "ruleTextTa": "3 அல்லது அதற்கு மேற்பட்ட பொருட்களுக்கு 5% சலுகை",
+        "minQty": 3,
+        "discountPercent": 5,
+        "autoApply": false,
+        "isActive": false
+      }
+    ],
+    "festivals": [
+      {
+        "id": "fest-pongal",
+        "name": "Thai Pongal Harvest Special",
+        "festival": "Pongal",
+        "themeAccent": "#E3A21A",
+        "bannerHeadlineEn": "Celebrate Pongal with Fresh Harvest Chekku Oils",
+        "bannerHeadlineTa": "தைப் பொங்கல் சிறப்பு புதிய செக்கு எண்ணெய் தொகுப்பு",
+        "couponCode": "PONGAL15",
+        "startsAt": "2027-01-05",
+        "endsAt": "2027-01-18",
+        "isActive": false
+      },
+      {
+        "id": "fest-deepavali",
+        "name": "AURA Kitchen Essentials Offer",
+        "festival": "Deepavali",
+        "themeAccent": "#C7402D",
+        "bannerHeadlineEn": "Chekku Oils + Sprouted Kali Mixes + Herbal Jaggery",
+        "bannerHeadlineTa": "செக்கு எண்ணெய் + முளைகட்டிய களி மாவு + நாட்டுச்சர்க்கரை · குறியீடு: AURA10",
+        "couponCode": "AURA10",
+        "startsAt": "2026-10-25",
+        "endsAt": "2026-11-18",
+        "isActive": true
+      }
+    ],
+    "landingPages": [
+      {
+        "id": "lp-1",
+        "slug": "pongal-family-pack",
+        "headlineEn": "Build Your Monthly Chekku & Pantry Box — Save Up to 15%",
+        "headlineTa": "உங்கள் குடும்பத்திற்கான மாதாந்திர செக்கு & சத்துமாவு பெட்டி",
+        "productIds": [
+          "prod-groundnut",
+          "prod-sesame",
+          "prod-coconut",
+          "prod-health-mix"
+        ],
+        "couponCode": "AURA10",
+        "visits": 0,
+        "orders": 0,
+        "isActive": true
+      }
+    ],
+    "messageCampaigns": [],
+    "adSpends": [],
+    "homeSections": [
+      {
+        "id": "hero",
+        "label": "Hero Slider",
+        "visible": true,
+        "order": 1
+      },
+      {
+        "id": "trust",
+        "label": "Trust Numbers Band",
+        "visible": true,
+        "order": 2
+      },
+      {
+        "id": "shopByOil",
+        "label": "Shop by Oil",
+        "visible": true,
+        "order": 3
+      },
+      {
+        "id": "bestSellers",
+        "label": "Best Sellers",
+        "visible": true,
+        "order": 4
+      },
+      {
+        "id": "offersStrip",
+        "label": "Offers & Flash Sale Strip",
+        "visible": true,
+        "order": 5
+      },
+      {
+        "id": "howItWorks",
+        "label": "How Wooden Chekku Works",
+        "visible": true,
+        "order": 6
+      },
+      {
+        "id": "poll",
+        "label": "Vote Your Favourite Oil Poll",
+        "visible": true,
+        "order": 7
+      },
+      {
+        "id": "story",
+        "label": "Our Story, Our Vibe",
+        "visible": true,
+        "order": 8
+      },
+      {
+        "id": "auraDrops",
+        "label": "Aura Drops Loyalty",
+        "visible": true,
+        "order": 9
+      },
+      {
+        "id": "reviews",
+        "label": "Customer Reviews",
+        "visible": true,
+        "order": 10
+      },
+      {
+        "id": "blog",
+        "label": "Blog & Recipes",
+        "visible": true,
+        "order": 11
+      },
+      {
+        "id": "newsletter",
+        "label": "Newsletter & WhatsApp Offers",
+        "visible": true,
+        "order": 12
+      },
+      {
+        "id": "ticker",
+        "label": "Scrolling Brand Ticker",
+        "visible": true,
+        "order": 13
+      }
+    ],
+    "maintenanceMode": false,
+    "maintenanceExpectedTime": "30 minutes",
+    "version": 2
+  },
+  "promotionVersions": [],
+  "staff": [
+    {
+      "id": "st-owner",
+      "name": "Sivasanjith R.",
+      "email": "owner@aurachekku.in",
+      "phone": "+919944163620",
+      "role": "Owner",
+      "isActive": true,
+      "twoFactorEnabled": true,
+      "lastLoginAt": "2026-11-19T01:19:49.127Z"
+    },
+    {
+      "id": "st-manager",
+      "name": "Kaviyarasan M.",
+      "email": "manager@aurachekku.in",
+      "phone": "+919943517648",
+      "role": "Manager",
+      "isActive": true,
+      "twoFactorEnabled": true,
+      "lastLoginAt": "2026-11-19T01:19:49.127Z"
+    },
+    {
+      "id": "st-packing",
+      "name": "Selvam K.",
+      "email": "packing@aurachekku.in",
+      "phone": "+919944163621",
+      "role": "Packing",
+      "isActive": true,
+      "twoFactorEnabled": false,
+      "lastLoginAt": "2026-11-19T01:19:49.127Z"
+    },
+    {
+      "id": "st-marketing",
+      "name": "Divya Bharathi",
+      "email": "marketing@aurachekku.in",
+      "phone": "+919944163622",
+      "role": "Marketing",
+      "isActive": true,
+      "twoFactorEnabled": false,
+      "lastLoginAt": "2026-11-19T01:19:49.127Z"
+    },
+    {
+      "id": "st-support",
+      "name": "Arun Kumar",
+      "email": "support@aurachekku.in",
+      "phone": "+919943517649",
+      "role": "Support",
+      "isActive": true,
+      "twoFactorEnabled": false,
+      "lastLoginAt": "2026-11-19T01:19:49.127Z"
+    },
+    {
+      "id": "st-accountant",
+      "name": "Natarajan S.",
+      "email": "accounts@aurachekku.in",
+      "phone": "+919944163623",
+      "role": "Accountant",
+      "isActive": true,
+      "twoFactorEnabled": false,
+      "lastLoginAt": "2026-11-19T01:19:49.127Z"
+    },
+    {
+      "id": "st-editor",
+      "name": "Tamilselvi P.",
+      "email": "content@aurachekku.in",
+      "phone": "+919944163624",
+      "role": "Content editor",
+      "isActive": true,
+      "twoFactorEnabled": false,
+      "lastLoginAt": "2026-11-19T01:19:49.127Z"
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": "aud-1795052060305-0f7a",
+      "staffName": "Sivasanjith R.",
+      "role": "Owner",
+      "action": "DELETE_PRODUCT",
+      "entity": "Product",
+      "entityId": "prod-test-upcoming-2",
+      "before": "Wood-Pressed Neem Oil",
+      "after": "deleted",
+      "ip": "127.0.0.1",
+      "createdAt": "2026-11-19T01:34:20.305Z"
+    },
+    {
+      "id": "aud-1795052060303-bq3i",
+      "staffName": "Sivasanjith R.",
+      "role": "Owner",
+      "action": "DELETE_PRODUCT",
+      "entity": "Product",
+      "entityId": "prod-test-upcoming-1",
+      "before": "Wood-Pressed Castor Oil",
+      "after": "deleted",
+      "ip": "127.0.0.1",
+      "createdAt": "2026-11-19T01:34:20.303Z"
+    },
+    {
+      "id": "aud-1795052060225-ml95",
+      "staffName": "Sivasanjith R.",
+      "role": "Owner",
+      "action": "CREATE_PRODUCT",
+      "entity": "Product",
+      "entityId": "prod-test-upcoming-2",
+      "before": "-",
+      "after": "Wood-Pressed Neem Oil",
+      "ip": "127.0.0.1",
+      "createdAt": "2026-11-19T01:34:20.226Z"
+    },
+    {
+      "id": "aud-1795052060218-thhi",
+      "staffName": "Sivasanjith R.",
+      "role": "Owner",
+      "action": "CREATE_PRODUCT",
+      "entity": "Product",
+      "entityId": "prod-test-upcoming-1",
+      "before": "-",
+      "after": "Wood-Pressed Castor Oil",
+      "ip": "127.0.0.1",
+      "createdAt": "2026-11-19T01:34:20.218Z"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "not-1795080132739",
+      "group": "Orders",
+      "title": "New Order AURA-2026-1047 (₹0)",
+      "body": "Karthik Sundaram · ",
+      "link": "/admin/orders",
+      "read": false,
+      "whatsappEnabled": true,
+      "createdAt": "2026-11-19T09:22:12.739Z"
+    },
+    {
+      "id": "not-1795052060294",
+      "group": "Customers",
+      "title": "New Trade Partner Enquiry: Pandian Organic Mart",
+      "body": "10 cases · +919894011223",
+      "link": "/admin/customers",
+      "read": false,
+      "whatsappEnabled": true,
+      "createdAt": "2026-11-19T01:34:20.294Z"
+    },
+    {
+      "id": "not-1795052060264",
+      "group": "Orders",
+      "title": "New Order AURA-2026-1046 (₹830)",
+      "body": "Karthik Sundaram · 2x 500 mL, 1x 1 L",
+      "link": "/admin/orders",
+      "read": false,
+      "whatsappEnabled": true,
+      "createdAt": "2026-11-19T01:34:20.264Z"
+    }
+  ],
+  "settings": {
+    "businessName": "Aura Chekku Oil Mill",
+    "legalName": "Aura Chekku Oil Mill",
+    "gstin": "33AABCA9842F1Z5",
+    "fssaiNumber": "12423008001942",
+    "grievanceOfficer": "Kaviyarasan M. (care@aurachekku.in)",
+    "supportPhone": "+91 99441 63620",
+    "supportWhatsapp": "+919943517648",
+    "supportEmail": "care@aurachekku.in",
+    "address": "85, E Masi St, Kamarajar Salai, Madurai Main, Madurai, Tamil Nadu 625001",
+    "invoicePrefix": "INV-2627-",
+    "minProfitMarginPercent": 18,
+    "discountApprovalLimitPercent": 15,
+    "refundApprovalLimitPaise": 150000,
+    "stockReservationMinutes": 10,
+    "roundOffTotal": true,
+    "pointsPer10Rupees": 1,
+    "pointValuePaise": 100,
+    "dailySalesGoalPaise": 5000000,
+    "razorpay": {
+      "enabled": false,
+      "mode": "test",
+      "merchantName": "Aura Chekku Oil Mill",
+      "upiIntentEnabled": true,
+      "autoCapture": true,
+      "webhookPath": "/api/v1/payments/razorpay/webhook"
+    },
+    "templates": [
+      {
+        "key": "order_confirmed",
+        "label": "Order Confirmed",
+        "en": "Vanakkam {{name}}! Your Aura Chekku order {{order_number}} ({{amount}}) is confirmed. Packing starts shortly.",
+        "ta": "வணக்கம் {{name}}! உங்கள் ஆரா செக்கு ஆர்டர் {{order_number}} ({{amount}}) உறுதி செய்யப்பட்டது."
+      },
+      {
+        "key": "order_shipped",
+        "label": "Order Shipped",
+        "en": "Good news {{name}}! Order {{order_number}} is shipped via {{courier}}. Track here: {{tracking_link}}",
+        "ta": "நற்செய்தி {{name}}! ஆர்டர் {{order_number}} {{courier}} மூலம் அனுப்பப்பட்டது: {{tracking_link}}"
+      },
+      {
+        "key": "order_delivered",
+        "label": "Order Delivered",
+        "en": "Delivered! Enjoy fresh wood-pressed oils, {{name}}. You earned {{points}} Aura Drops!",
+        "ta": "டெலிவரி முடிந்தது! சுத்தமான மரச்செக்கு எண்ணெயை மகிழ்ந்து பயன்படுத்துங்கள் {{name}}."
+      }
+    ]
+  },
+  "stockAlerts": [],
+  "newsletterSubscribers": [],
+  "wholesaleEnquiries": [
+    {
+      "id": "wh-1795052060294",
+      "businessName": "Pandian Organic Mart",
+      "gstNumber": "",
+      "email": "pandian@example.com",
+      "address": "Coimbatore",
+      "product": "Wood-Pressed Groundnut Oil",
+      "qty": "10 cases",
+      "phone": "+919894011223",
+      "createdAt": "2026-11-19T01:34:20.294Z"
+    }
+  ],
+  "contactEnquiries": [
+    {
+      "id": "ce-1795052060298",
+      "name": "Anitha Ramesh",
+      "phone": "9789012345",
+      "message": "Do you deliver to Chennai?",
+      "createdAt": "2026-11-19T01:34:20.298Z"
+    }
+  ],
+  "eventSeq": 12,
+  "cleanMigrationV2": true
+}

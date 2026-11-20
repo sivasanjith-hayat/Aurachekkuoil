@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm install --legacy-peer-deps",
+  "buildCommand": "vite build && npx esbuild src/server/vercelEntry.ts --bundle --platform=node --format=esm --packages=external --outfile=api/index.js",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!api/|assets/|src/assets/|icon\\.svg|apple-touch-icon\\.png|pwa-|manifest\\.webmanifest|registerSW\\.js|sw\\.js|workbox-).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
