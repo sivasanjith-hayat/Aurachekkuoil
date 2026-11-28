@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import {
   allocateBatchesFEFO,
   buildAdminRevenueSeries,
@@ -20,7 +19,6 @@ import {
 import type { Batch, ComboOffer, Coupon, CourierPartner, Customer, Order, Product, ShippingRule } from './types';
 import { createSeedDatabase } from '../server/seedData';
 import { WHOLESALE_CATALOG_SKUS } from './wholesaleCatalog';
-import { verifyRazorpaySignature } from '../server/razorpay';
 
 test('normalizeIndianPhone formats 10-digit, 0-prefix, and 91-prefix numbers to E.164', () => {
   assert.equal(normalizeIndianPhone('9876543210'), '+919876543210');
@@ -438,33 +436,6 @@ test('buildAdminRevenueSeries and computeProduct30dSalesMap aggregate only real 
 
   const salesMap = computeProduct30dSalesMap(sampleOrders, now);
   assert.equal(salesMap['prod-coconut'], 2);
-});
-
-test('verifyRazorpaySignature validates HMAC-SHA256 signatures strictly', () => {
-  const secret = 'rzp_test_secret_12345';
-  const orderId = 'order_ABC123';
-  const paymentId = 'pay_XYZ789';
-  const validSig = crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
-
-  assert.equal(
-    verifyRazorpaySignature({
-      razorpayOrderId: orderId,
-      razorpayPaymentId: paymentId,
-      razorpaySignature: validSig,
-      keySecret: secret,
-    }),
-    true
-  );
-
-  assert.equal(
-    verifyRazorpaySignature({
-      razorpayOrderId: orderId,
-      razorpayPaymentId: paymentId,
-      razorpaySignature: 'tampered_signature',
-      keySecret: secret,
-    }),
-    false
-  );
 });
 
 test('createSeedDatabase contains zero fake transactional data and Madurai store contact info', () => {

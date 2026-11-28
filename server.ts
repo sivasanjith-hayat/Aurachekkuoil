@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import http from 'http';
 import fs from 'fs';
@@ -6,19 +7,12 @@ import path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
   allocateBatchesFEFO,
-  calculateCourierRates,
-  calculateDelhiveryQuote,
   calculatePriceAndDiscounts,
   canTransitionOrderStatus,
-  classifyDelhiveryZone,
-  computeBillableWeightGrams,
   computeProduct30dSalesMap,
-  DELHIVERY_ORIGIN,
-  DELHIVERY_SCRAPED_RATE_CARD,
   formatINR,
   fuzzyMatchProducts,
   getVariantImage,
-  isMaduraiPincode,
   normalizeIndianPhone,
   validatePromotionMargin,
 } from './src/shared/businessRules.ts';
@@ -41,7 +35,7 @@ import {
   WHOLESALE_CATALOG_SKUS,
   WHOLESALE_HIGHLIGHTS,
 } from './src/shared/wholesaleCatalog.ts';
-import { CHAT_ROLES } from './src/shared/chatRoles.ts';
+import { CHAT_ROLES, resolveChatRole, toProxySafeErrorStatus } from './src/shared/chatRoles.ts';
 import { mapGeminiError, runGeminiChatTurn, streamGeminiChatTurn } from './src/server/geminiChat.ts';
 import {
   backupSqlDatabase,
@@ -53,28 +47,90 @@ import {
   type PersistedAuraDatabase,
 } from './src/server/sqlDb.ts';
 import { SupabaseStorageManager } from './src/server/supabaseDb.ts';
+import {
+  verifySupabaseConnectivityAndOrdersWrite,
+  type AuthenticatedCartSessionCheckResult,
+  type OrdersWriteSanityCheckResult,
+} from './src/server/supabaseDiagnostics.ts';
 import { runAdminOrdersDiagnostic } from './src/shared/ordersDiagnostics.ts';
 import { matchesOrderStatusFilter } from './src/shared/orderStatusBadge.ts';
+import { verifyCheckoutInventoryAndPricing } from './src/shared/checkoutVerification.ts';
 import {
-  buildDelhiveryWarehousePayload,
-  checkDelhiveryServiceability,
-  createDelhiveryPickupRequest,
-  createDelhiveryShipment,
-  editOrCancelDelhiveryShipment,
-  fetchDelhiveryExpectedTat,
-  fetchDelhiveryPackingSlip,
-  fetchDelhiveryShippingCharges,
-  fetchDelhiveryWaybills,
-  getDelhiveryConfig,
-  mapDelhiveryStatusToInternal,
-  registerOrUpdateDelhiveryWarehouse,
-  submitDelhiveryNdrAction,
-  trackDelhiveryShipments,
-  type DelhiveryNdrAction,
-  type DelhiveryShippingMode,
-} from './src/server/delhiveryApi.ts';
+  buildWhatsappOrderTemplateFromOrder,
+  type DeliverySlotId,
+  type PackagingStyleId,
+  type WhatsappMessageStyle,
+} from './src/shared/whatsappOrder.ts';
+import { generateWhatsappTemplateFromSupabaseOrder } from './src/server/supabaseWhatsappTemplate.ts';
+import { generateLuxuryTextInvoice } from './src/services/whatsappInvoiceService.ts';
+import {
+  buildRobotsTxt,
+  buildSitemapXml,
+  normalizeOrigin,
+  resolveCanonicalUrl,
+} from './src/shared/seoStructuredData.ts';
+import { buildLlmsTxt } from './src/shared/seoSuite.ts';
+import { verifyFirebaseIdToken } from './src/server/firebaseTokenVerify.ts';
+import { renderMaduraiHeritageInvoiceHtml } from './src/shared/maduraiInvoice.ts';
+import {
+  filterOrdersForCustomer,
+  matchCustomerAccount,
+  mergeCartLines,
+  sanitizeCartLines,
+  upsertCustomerAddress,
+  type CustomerCartRecord,
+} from './src/shared/accountPersistence.ts';
+import {
+  buildCookieHeaderValue,
+  buildGuestCartCustomerId,
+  extractBearerToken,
+  GUEST_COOKIE_NAME,
+  normalizeEmail,
+  parseCookieHeader,
+  sanitizeCustomerForClient,
+  SESSION_COOKIE_NAME,
+  validateSignupInput,
+} from './src/shared/supabaseAuth.ts';
+import {
+  generateOpaqueToken,
+  hashPassword,
+  hashSessionToken,
+  verifyPassword,
+} from './src/server/authCrypto.ts';
+import {
+  ADMIN_SESSION_COOKIE_NAME,
+  ADMIN_SESSION_TTL_MS,
+  buildActiveInstanceInfo,
+  describeUserAgent,
+  evaluateSingleInstanceLock,
+  isAdminSessionExpired,
+  isCsrfSafeAdminMutation,
+  usernamesMatch,
+  validateAdminCredentialsInput,
+  type AdminAuthRecord,
+} from './src/shared/adminAuth.ts';
 
-const PORT = Number(process.env.PORT || 3000);
+function resolveServerPort(): number {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--port' && args[i + 1]) {
+      const parsed = Number(args[i + 1]);
+      if (Number.isInteger(parsed) && parsed > 0) return parsed;
+    } else if (arg.startsWith('--port=')) {
+      const parsed = Number(arg.slice('--port='.length));
+      if (Number.isInteger(parsed) && parsed > 0) return parsed;
+    }
+  }
+  // In development containers, platform proxies often occupy PORT=8080; always bind dev server to port 3000 unless explicitly passed --port
+  if (process.env.NODE_ENV !== 'production') {
+    return 3000;
+  }
+  const envPort = Number(process.env.PORT);
+  return Number.isInteger(envPort) && envPort > 0 ? envPort : 3000;
+}
+
+const PORT = resolveServerPort();
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const DB_DIR = IS_VERCEL ? '/tmp/aura-chekku-data' : path.resolve(process.cwd(), 'data');
 const LEGACY_JSON_DB_FILE = path.join(DB_DIR, 'aura-db.json');
@@ -83,11 +139,18 @@ const SQL_DB_FILE = process.env.SQL_DB_PATH
   : path.join(DB_DIR, 'aura-chekku.db');
 const BACKUP_DIR = path.join(DB_DIR, 'backups');
 
-fs.mkdirSync(DB_DIR, { recursive: true });
-fs.mkdirSync(BACKUP_DIR, { recursive: true });
-
-const sqlDb = openSqlDatabase(SQL_DB_FILE);
-initSqlSchema(sqlDb);
+let sqlDb: ReturnType<typeof openSqlDatabase> | null = null;
+if (!IS_VERCEL) {
+  try {
+    fs.mkdirSync(DB_DIR, { recursive: true });
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    sqlDb = openSqlDatabase(SQL_DB_FILE);
+    initSqlSchema(sqlDb);
+  } catch (err) {
+    console.warn('[SQLite] Local mirror unavailable, running in Supabase-only mode:', err instanceof Error ? err.message : err);
+    sqlDb = null;
+  }
+}
 
 const BROCHURE_PRODUCT_IDS = new Set([
   'prod-coconut',
@@ -152,9 +215,9 @@ function ensureProductVariantBatches(targetDb: AuraDatabase, product: Product): 
 
 function loadDatabase(): AuraDatabase {
   try {
-    let parsed: PersistedAuraDatabase | null = loadAuraDatabaseFromSql(sqlDb);
+    let parsed: PersistedAuraDatabase | null = sqlDb ? loadAuraDatabaseFromSql(sqlDb) : null;
     let migratedFromLegacyJson = false;
-    if (!parsed && fs.existsSync(LEGACY_JSON_DB_FILE)) {
+    if (!parsed && !IS_VERCEL && fs.existsSync(LEGACY_JSON_DB_FILE)) {
       const raw = fs.readFileSync(LEGACY_JSON_DB_FILE, 'utf-8');
       parsed = JSON.parse(raw) as PersistedAuraDatabase;
       migratedFromLegacyJson = true;
@@ -272,21 +335,18 @@ function loadDatabase(): AuraDatabase {
           dirty = true;
         }
 
-        // Upgrade courierPartners & announcement to Delhivery Business Rate Card + Madurai Free Delivery
-        const hasDelhiveryPrimary = parsed.courierPartners?.[0]?.code === 'delhivery' && parsed.courierPartners.some((c) => c.name.includes('FREE'));
-        if (!hasDelhiveryPrimary) {
-          parsed.courierPartners = fresh.courierPartners;
-          parsed.shippingRule = { ...fresh.shippingRule, ...parsed.shippingRule, codAllowedPincodePrefixes: fresh.shippingRule.codAllowedPincodePrefixes };
-          if (parsed.siteConfig?.announcements?.[0]) {
-            parsed.siteConfig.announcements[0].textEn =
-              'FREE Delivery Inside Madurai (625xxx) · Pan-India Delhivery Business Shipping Outside Madurai!';
-            parsed.siteConfig.announcements[0].textTa =
-              'மதுரைக்குள் (625xxx) இலவச டெலிவரி! வெளியிடங்களுக்கு Delhivery கூரியர் சேவை.';
+        // Replace any legacy Delhivery/courier announcement text with Direct Mill WhatsApp copy
+        if (parsed.siteConfig?.announcements) {
+          for (const ann of parsed.siteConfig.announcements) {
+            if (/delhivery|shiprocket|courier/i.test(ann.textEn || '')) {
+              ann.textEn = 'Fresh Wood-Pressed Chekku Oils from Madurai · Order Direct from Cart via WhatsApp!';
+              ann.textTa = 'மதுரை சுத்தமான மரச்செக்கு எண்ணெய்கள் · கூடையிலிருந்து நேரடியாக வாட்ஸ்அப் ஆர்டர்!';
+              dirty = true;
+            }
           }
-          dirty = true;
         }
 
-        if (dirty) {
+        if (dirty && sqlDb) {
           saveAuraDatabaseToSql(sqlDb, parsed);
         }
         return parsed;
@@ -298,7 +358,30 @@ function loadDatabase(): AuraDatabase {
   }
   const seeded = createSeedDatabase() as PersistedAuraDatabase;
   seeded.cleanMigrationV2 = true;
-  saveAuraDatabaseToSql(sqlDb, seeded);
+  if (sqlDb) {
+    try {
+      saveAuraDatabaseToSql(sqlDb, seeded);
+    } catch (saveErr) {
+      console.warn('[SQLite] Corrupted local mirror detected, recreating clean mirror:', saveErr instanceof Error ? saveErr.message : saveErr);
+      try {
+        sqlDb.close();
+      } catch {
+        // ignore close error
+      }
+      try {
+        for (const suffix of ['', '-wal', '-shm']) {
+          const p = `${SQL_DB_FILE}${suffix}`;
+          if (fs.existsSync(p)) fs.unlinkSync(p);
+        }
+        sqlDb = openSqlDatabase(SQL_DB_FILE);
+        initSqlSchema(sqlDb);
+        saveAuraDatabaseToSql(sqlDb, seeded);
+      } catch (recreateErr) {
+        console.warn('[SQLite] Disabling local mirror, continuing in Supabase-only mode:', recreateErr instanceof Error ? recreateErr.message : recreateErr);
+        sqlDb = null;
+      }
+    }
+  }
   return seeded;
 }
 
@@ -314,11 +397,23 @@ function ensureSupabaseHydrated(): Promise<void> {
       const hydrated = await supabaseStorage.hydrate(db as PersistedAuraDatabase);
       if (hydrated) {
         db = hydrated;
-        saveAuraDatabaseToSql(sqlDb, hydrated);
+        if (sqlDb) {
+          try {
+            saveAuraDatabaseToSql(sqlDb, hydrated);
+          } catch (mirrorErr) {
+            console.warn('[SQLite] Skipping mirror write after Supabase hydration:', mirrorErr instanceof Error ? mirrorErr.message : mirrorErr);
+          }
+        }
+      }
+      if (supabaseStorage.config.mode !== 'sqlite_fallback' && !supabaseStorage.getStatus().connected) {
+        // Allow retry on the next incoming request if cold-start hydration failed transiently
+        supabaseHydratePromise = null;
+        return;
       }
       lastSupabaseReloadMs = Date.now();
     } catch (err) {
-      console.error('[Supabase] Hydration error, keeping SQLite fallback active:', err);
+      console.error('[Supabase] Hydration error, will retry on next request:', err);
+      supabaseHydratePromise = null;
     }
   })();
   return supabaseHydratePromise;
@@ -326,37 +421,48 @@ function ensureSupabaseHydrated(): Promise<void> {
 
 async function refreshFromSupabaseIfNeeded(force = false): Promise<void> {
   await ensureSupabaseHydrated();
-  if (!force && Date.now() - lastSupabaseReloadMs < 5000) return;
+  // On Vercel serverless, always read fresh from Supabase so concurrent Lambda instances never serve stale state
+  const shouldForce = force || IS_VERCEL;
+  if (!shouldForce && Date.now() - lastSupabaseReloadMs < 5000) return;
   if (supabaseStorage.hasPendingWrites()) return;
   const fresh = await supabaseStorage.reloadFromSupabase();
   if (fresh) {
     db = fresh;
-    try {
-      saveAuraDatabaseToSql(sqlDb, fresh);
-    } catch (e) {
-      console.error('SQL mirror refresh error:', e);
+    if (sqlDb) {
+      try {
+        saveAuraDatabaseToSql(sqlDb, fresh);
+      } catch (e) {
+        console.error('SQL mirror refresh error:', e);
+      }
     }
     lastSupabaseReloadMs = Date.now();
   }
 }
 
 async function persistDbNow(): Promise<void> {
-  try {
-    saveAuraDatabaseToSql(sqlDb, db as PersistedAuraDatabase);
-  } catch (e) {
-    console.error('SQL persist error:', e);
+  if (sqlDb) {
+    try {
+      saveAuraDatabaseToSql(sqlDb, db as PersistedAuraDatabase);
+    } catch (e) {
+      console.error('SQL persist error:', e);
+    }
   }
   const res = await supabaseStorage.saveNow(db as PersistedAuraDatabase);
+  if (!res.ok && supabaseStorage.config.mode !== 'sqlite_fallback') {
+    throw new Error(res.error || 'Failed to persist changes to Supabase');
+  }
   if (res.ok) {
     lastSupabaseReloadMs = Date.now();
   }
 }
 
 function persistDb() {
-  try {
-    saveAuraDatabaseToSql(sqlDb, db as PersistedAuraDatabase);
-  } catch (e) {
-    console.error('SQL persist error:', e);
+  if (sqlDb) {
+    try {
+      saveAuraDatabaseToSql(sqlDb, db as PersistedAuraDatabase);
+    } catch (e) {
+      console.error('SQL persist error:', e);
+    }
   }
   supabaseStorage.queueSave(db as PersistedAuraDatabase);
 }
@@ -390,15 +496,30 @@ function hasPerm(role: StaffRole, module: string): boolean {
   return (ROLE_PERMISSIONS[role]?.[module]?.length ?? 0) > 0;
 }
 
+interface AuthenticatedAdminContext {
+  username: string;
+  sessionId: string;
+  tokenHash: string;
+}
+
+type AdminAuthedRequest = Request & { adminAuth?: AuthenticatedAdminContext };
+
 function getStaffFromReq(req: Request): { name: string; role: StaffRole } {
-  const roleHeader = (req.header('x-staff-role') || 'Owner') as StaffRole;
-  const validRole: StaffRole = ROLE_PERMISSIONS[roleHeader] ? roleHeader : 'Owner';
-  const matched = db.staff.find((s) => s.role === validRole);
-  return { name: matched?.name || 'Sivasanjith R.', role: validRole };
+  const authed = (req as AdminAuthedRequest).adminAuth;
+  return { name: authed?.username || 'Aurasanjith', role: 'Owner' };
 }
 
 function requireRole(module: string) {
   return (req: Request, res: Response, next: NextFunction) => {
+    const authed = (req as AdminAuthedRequest).adminAuth;
+    if (!authed) {
+      res.status(401).json({
+        code: 'ADMIN_AUTH_REQUIRED',
+        message: 'Single-admin sign-in is required.',
+        request_id: `req_${Date.now()}`,
+      });
+      return;
+    }
     const staff = getStaffFromReq(req);
     if (!hasPerm(staff.role, module)) {
       res.status(403).json({
@@ -431,7 +552,33 @@ function writeAudit(staff: { name: string; role: StaffRole }, action: string, en
 export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): express.Express {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
-  app.use('/api', async (_req, _res, next) => {
+  app.use('/api', async (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    if (IS_VERCEL) {
+      // Ensure queued persistDb() writes finish committing to Supabase before Vercel freezes the Lambda
+      const origJson = res.json.bind(res);
+      res.json = ((body: unknown) => {
+        if (supabaseStorage.hasPendingWrites()) {
+          void supabaseStorage
+            .flushPendingWrites()
+            .catch((err) => console.error('[Vercel] Pending Supabase write flush error:', err))
+            .finally(() => {
+              origJson(body);
+            });
+          return res;
+        }
+        return origJson(body);
+      }) as Response['json'];
+    }
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (_req.path === '/v1/health') {
+      await Promise.race([
+        ensureSupabaseHydrated(),
+        new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+      ]);
+      next();
+      return;
+    }
     await ensureSupabaseHydrated();
     next();
   });
@@ -464,24 +611,756 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     }
   }
 
+  function getCustomerCartRecord(customerId: string, uid?: string): CustomerCartRecord | null {
+    const list = db.customerCarts || (db.customerCarts = []);
+    return (
+      list.find((c) => c.customerId === customerId) ||
+      (uid ? list.find((c) => Boolean(c.uid) && c.uid === uid) : undefined) ||
+      null
+    );
+  }
+
+  function saveCustomerCartRecord(
+    customerId: string,
+    uid: string | undefined,
+    rawLines: unknown,
+    appliedCoupon?: string
+  ): CustomerCartRecord {
+    const list = db.customerCarts || (db.customerCarts = []);
+    const cleanLines = sanitizeCartLines(rawLines);
+    const cleanCoupon = String(appliedCoupon || '').trim().toUpperCase() || undefined;
+    const record: CustomerCartRecord = {
+      customerId,
+      ...(uid ? { uid } : {}),
+      lines: cleanLines,
+      ...(cleanCoupon ? { appliedCoupon: cleanCoupon } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    const existingIdx = list.findIndex(
+      (c) => c.customerId === customerId || (Boolean(uid) && c.uid === uid)
+    );
+    if (existingIdx >= 0) {
+      list[existingIdx] = record;
+    } else {
+      list.unshift(record);
+    }
+    return record;
+  }
+
+  function clearCustomerCartRecord(customerId: string, uid?: string): void {
+    saveCustomerCartRecord(customerId, uid, [], '');
+  }
+
+  function removeCustomerCartRecord(customerId: string): void {
+    if (!customerId || !Array.isArray(db.customerCarts)) return;
+    db.customerCarts = db.customerCarts.filter((c) => c.customerId !== customerId);
+  }
+
+  function isSecureReq(req: Request): boolean {
+    const xfProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    return Boolean(req.secure || xfProto === 'https');
+  }
+
+  function appendSetCookie(res: Response, cookieHeader: string): void {
+    const existing = res.getHeader('Set-Cookie');
+    if (!existing) {
+      res.setHeader('Set-Cookie', [cookieHeader]);
+    } else if (Array.isArray(existing)) {
+      res.setHeader('Set-Cookie', [...existing, cookieHeader]);
+    } else {
+      res.setHeader('Set-Cookie', [String(existing), cookieHeader]);
+    }
+  }
+
+  function getOrCreateGuestId(req: Request, res: Response): string {
+    const cookies = parseCookieHeader(req.header('cookie'));
+    const rawHeaderGuest = String(req.header('x-guest-id') || '').trim();
+    const rawCookieGuest = String(cookies[GUEST_COOKIE_NAME] || '').trim();
+    const candidate = (rawCookieGuest || rawHeaderGuest).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+    if (candidate && candidate.length >= 8) {
+      if (!rawCookieGuest) {
+        appendSetCookie(
+          res,
+          buildCookieHeaderValue(GUEST_COOKIE_NAME, candidate, {
+            maxAgeSeconds: 90 * 86400,
+            secure: isSecureReq(req),
+            httpOnly: true,
+          })
+        );
+      }
+      return candidate;
+    }
+    const generated = generateOpaqueToken(16);
+    appendSetCookie(
+      res,
+      buildCookieHeaderValue(GUEST_COOKIE_NAME, generated, {
+        maxAgeSeconds: 90 * 86400,
+        secure: isSecureReq(req),
+        httpOnly: true,
+      })
+    );
+    return generated;
+  }
+
+  async function issueCustomerSession(
+    req: Request,
+    res: Response,
+    customer: Customer,
+    guestId?: string
+  ): Promise<string> {
+    const token = generateOpaqueToken(32);
+    const tokenHash = hashSessionToken(token);
+    const nowIso = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 30 * 86400 * 1000).toISOString();
+    await supabaseStorage.createCustomerSession({
+      tokenHash,
+      customerId: customer.id,
+      guestId: guestId || null,
+      expiresAt,
+      createdAt: nowIso,
+      lastSeenAt: nowIso,
+    });
+    appendSetCookie(
+      res,
+      buildCookieHeaderValue(SESSION_COOKIE_NAME, token, {
+        maxAgeSeconds: 30 * 86400,
+        secure: isSecureReq(req),
+        httpOnly: true,
+      })
+    );
+    return token;
+  }
+
+  async function resolveSession(req: Request): Promise<{ customer: Customer; tokenHash: string; guestId?: string | null } | null> {
+    const bearer = extractBearerToken(req.header('authorization'));
+    const cookies = parseCookieHeader(req.header('cookie'));
+    const token = bearer || cookies[SESSION_COOKIE_NAME] || '';
+    if (!token || token.length < 16) return null;
+    const tokenHash = hashSessionToken(token);
+    const session = await supabaseStorage.getCustomerSessionByTokenHash(tokenHash);
+    if (!session) return null;
+    let customer = db.customers.find((c) => c.id === session.customerId);
+    if (!customer) {
+      // Multi-instance / cold-start resilience: reload fresh customers from Supabase before rejecting a valid session
+      const fresh = await supabaseStorage.reloadFromSupabase().catch(() => null);
+      if (fresh) {
+        db = fresh;
+        lastSupabaseReloadMs = Date.now();
+        customer = db.customers.find((c) => c.id === session.customerId);
+      }
+    }
+    if (!customer) return null;
+    return { customer, tokenHash, guestId: session.guestId };
+  }
+
+  async function mergeGuestAndLocalCartIntoCustomer(
+    customer: Customer,
+    guestId: string,
+    localCart: CartLineInput[],
+    appliedCoupon?: string
+  ): Promise<{ cartRecord: CustomerCartRecord; mutated: boolean }> {
+    const guestCartKey = buildGuestCartCustomerId(guestId);
+    const guestCart =
+      (guestCartKey ? await supabaseStorage.getCustomerCartDirect(guestCartKey) : null) ||
+      (guestCartKey ? getCustomerCartRecord(guestCartKey) : null);
+    const existingCart =
+      (await supabaseStorage.getCustomerCartDirect(customer.id)) ||
+      getCustomerCartRecord(customer.id, customer.uid);
+
+    // localCart is the browser's live copy of the guest cart; deduplicate by taking
+    // the latest/highest qty per SKU instead of summing guestCart + localCart twice.
+    const preLoginMap = new Map<string, CartLineInput>();
+    for (const line of guestCart?.lines || []) {
+      const key = `${line.productId}::${line.variantId}`;
+      preLoginMap.set(key, { productId: line.productId, variantId: line.variantId, qty: line.qty });
+    }
+    for (const line of localCart || []) {
+      const key = `${line.productId}::${line.variantId}`;
+      const prev = preLoginMap.get(key);
+      preLoginMap.set(key, {
+        productId: line.productId,
+        variantId: line.variantId,
+        qty: prev ? Math.max(prev.qty, line.qty) : line.qty,
+      });
+    }
+    const preLoginCart = Array.from(preLoginMap.values());
+    const mergedLines = mergeCartLines(existingCart?.lines || [], preLoginCart);
+    const effectiveCoupon = String(appliedCoupon || existingCart?.appliedCoupon || guestCart?.appliedCoupon || '')
+      .trim()
+      .toUpperCase();
+
+    const mutated =
+      preLoginCart.length > 0 ||
+      !existingCart ||
+      Boolean(guestCart && guestCart.lines.length > 0);
+
+    const cartRecord = saveCustomerCartRecord(customer.id, customer.uid, mergedLines, effectiveCoupon);
+    await supabaseStorage.upsertCustomerCartDirect(cartRecord);
+    if (guestCartKey) {
+      removeCustomerCartRecord(guestCartKey);
+      await supabaseStorage.deleteCustomerCartDirect(guestCartKey);
+    }
+    return { cartRecord, mutated };
+  }
+
   // ==================== PUBLIC & CUSTOMER API ====================
+
+  let lastOrdersWriteSanityCheck: OrdersWriteSanityCheckResult | null = null;
+  let lastCartSessionCheck: AuthenticatedCartSessionCheckResult | null = null;
+  let supabaseHeartbeatSeq = 0;
 
   app.get('/api/v1/health', async (_req, res) => {
     const supabaseStatus = supabaseStorage.getStatus();
     const remoteTables = supabaseStatus.connected ? await supabaseStorage.getTableStats() : null;
     res.json({
       ok: true,
-      database: supabaseStatus.connected ? supabaseStatus.mode : 'sqlite',
+      database: supabaseStatus.connected ? supabaseStatus.mode : sqlDb ? 'sqlite' : 'unconfigured',
+      runtime: IS_VERCEL ? 'vercel_serverless' : 'node_server',
       supabase: supabaseStatus,
-      sqlTables: remoteTables || getSqlTableStats(sqlDb),
+      sqlTables: remoteTables || (sqlDb ? getSqlTableStats(sqlDb) : {}),
       eventSeq: db.eventSeq,
       productsCount: db.products.length,
       customersCount: db.customers.length,
     });
   });
 
+  // ==================== SINGLE-ADMIN AUTH & SINGLE-INSTANCE LOCK ====================
+
+  const adminLoginAttempts = new Map<string, { count: number; resetAt: number }>();
+  let lastAdminTouchMs = 0;
+
+  function isPlaceholderEnvValue(val: string | undefined): boolean {
+    const clean = String(val || '').trim();
+    return !clean || /^(MY_|YOUR_|REPLACE_|<)/i.test(clean);
+  }
+
+  function getEnvAdminCredentials(): { username: string; password: string } | null {
+    const rawPass = process.env.ADMIN_PASSWORD;
+    if (isPlaceholderEnvValue(rawPass)) return null;
+    const rawUser = isPlaceholderEnvValue(process.env.ADMIN_USERNAME)
+      ? 'Aurasanjith'
+      : String(process.env.ADMIN_USERNAME).trim();
+    return { username: rawUser, password: String(rawPass) };
+  }
+
+  function timingSafeStringEqual(a: string, b: string): boolean {
+    const hashA = crypto.createHash('sha256').update(String(a)).digest();
+    const hashB = crypto.createHash('sha256').update(String(b)).digest();
+    return crypto.timingSafeEqual(hashA, hashB);
+  }
+
+  function extractAdminToken(req: Request): { token: string; viaBearer: boolean } {
+    const bearer = extractBearerToken(req.header('authorization'));
+    if (bearer) return { token: bearer, viaBearer: true };
+    const cookies = parseCookieHeader(req.header('cookie'));
+    const cookieToken = String(cookies[ADMIN_SESSION_COOKIE_NAME] || '').trim();
+    if (cookieToken.length >= 16) return { token: cookieToken, viaBearer: false };
+    return { token: '', viaBearer: false };
+  }
+
+  function setAdminSessionCookie(req: Request, res: Response, token: string): void {
+    appendSetCookie(
+      res,
+      buildCookieHeaderValue(ADMIN_SESSION_COOKIE_NAME, token, {
+        maxAgeSeconds: Math.floor(ADMIN_SESSION_TTL_MS / 1000),
+        secure: isSecureReq(req),
+        httpOnly: true,
+      })
+    );
+  }
+
+  function clearAdminSessionCookie(req: Request, res: Response): void {
+    appendSetCookie(
+      res,
+      buildCookieHeaderValue(ADMIN_SESSION_COOKIE_NAME, '', {
+        maxAgeSeconds: 0,
+        secure: isSecureReq(req),
+        httpOnly: true,
+      })
+    );
+  }
+
+  async function verifyAdminCredentials(
+    usernameInput: string,
+    passwordInput: string
+  ): Promise<{ ok: boolean; canonicalUsername: string; dbRecord: AdminAuthRecord | null; source: 'env' | 'db' | 'none' }> {
+    const envCreds = getEnvAdminCredentials();
+    const dbRecord = await supabaseStorage.getAdminAuthRecord();
+    if (envCreds) {
+      const ok =
+        usernamesMatch(usernameInput, envCreds.username) &&
+        timingSafeStringEqual(passwordInput, envCreds.password);
+      return { ok, canonicalUsername: envCreds.username, dbRecord, source: 'env' };
+    }
+    if (dbRecord && dbRecord.passwordHash) {
+      const userOk = usernamesMatch(usernameInput, dbRecord.username);
+      const passOk = userOk ? await verifyPassword(passwordInput, dbRecord.passwordHash) : false;
+      return { ok: userOk && passOk, canonicalUsername: dbRecord.username, dbRecord, source: 'db' };
+    }
+    return { ok: false, canonicalUsername: '', dbRecord: null, source: 'none' };
+  }
+
+  async function resolveActiveAdminSession(
+    req: Request
+  ): Promise<
+    | { ok: true; context: AuthenticatedAdminContext; record: AdminAuthRecord; viaBearer: boolean }
+    | { ok: false; code: 'ADMIN_AUTH_REQUIRED' | 'ADMIN_SESSION_REPLACED'; message: string; record: AdminAuthRecord | null }
+  > {
+    const { token, viaBearer } = extractAdminToken(req);
+    const record = await supabaseStorage.getAdminAuthRecord();
+    if (!token) {
+      return {
+        ok: false,
+        code: 'ADMIN_AUTH_REQUIRED',
+        message: 'Sign in with the single Admin account to access the operations console.',
+        record,
+      };
+    }
+    const tokenHash = hashSessionToken(token);
+    if (!record || !record.activeSessionTokenHash || isAdminSessionExpired(record.activeSessionExpiresAt)) {
+      return {
+        ok: false,
+        code: 'ADMIN_AUTH_REQUIRED',
+        message: 'Your admin session has expired. Please sign in again.',
+        record,
+      };
+    }
+    if (record.activeSessionTokenHash !== tokenHash) {
+      return {
+        ok: false,
+        code: 'ADMIN_SESSION_REPLACED',
+        message: `Signed out because ${record.username} signed in from ${record.activeSessionDevice || 'another browser'}. Only 1 active admin instance is allowed at a time.`,
+        record,
+      };
+    }
+    return {
+      ok: true,
+      viaBearer,
+      record,
+      context: {
+        username: record.username,
+        sessionId: record.activeSessionId || 'ADM-ACTIVE',
+        tokenHash,
+      },
+    };
+  }
+
+  // Public Admin Auth Status (never exposes orders, customers, or secrets when unauthenticated)
+  app.get('/api/v1/admin/auth/status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    try {
+      const envCreds = getEnvAdminCredentials();
+      const dbRecord = await supabaseStorage.getAdminAuthRecord();
+      const configured = Boolean(envCreds || (dbRecord && dbRecord.passwordHash));
+      const resolved = await resolveActiveAdminSession(req);
+      const activeInstance = buildActiveInstanceInfo(dbRecord);
+
+      if (resolved.ok) {
+        res.json({
+          ok: true,
+          authenticated: true,
+          configured,
+          needsClaim: false,
+          adminUsername: resolved.context.username,
+          sessionId: resolved.context.sessionId,
+          activeInstance,
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        authenticated: false,
+        configured,
+        needsClaim: !configured,
+        reasonCode: resolved.code,
+        message: resolved.code === 'ADMIN_SESSION_REPLACED' ? resolved.message : undefined,
+        activeInstance,
+      });
+    } catch (err) {
+      console.error('[AdminAuth] Status error:', err);
+      res.status(500).json({ ok: false, authenticated: false, message: 'Unable to check admin status.' });
+    }
+  });
+
+  // One-time first-run Admin setup/claim (locked permanently once configured or env secret set)
+  app.post('/api/v1/admin/auth/claim', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const envCreds = getEnvAdminCredentials();
+      const existing = await supabaseStorage.getAdminAuthRecord();
+      if (envCreds || (existing && existing.passwordHash)) {
+        res.status(409).json({
+          code: 'ADMIN_ALREADY_CONFIGURED',
+          message: 'Single Admin account is already configured. Please sign in.',
+        });
+        return;
+      }
+      const { username, password } = req.body as { username?: string; password?: string };
+      const validated = validateAdminCredentialsInput(username || '', password || '');
+      if (!validated.ok) {
+        res.status(400).json({ code: 'INVALID_CREDENTIALS', message: validated.message });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + ADMIN_SESSION_TTL_MS).toISOString();
+      const passwordHash = await hashPassword(validated.password);
+      const sessionToken = generateOpaqueToken(32);
+      const tokenHash = hashSessionToken(sessionToken);
+      const sessionId = `ADM-${Date.now().toString(36).toUpperCase()}`;
+      const deviceLabel = describeUserAgent(req.header('user-agent'));
+
+      const rec: AdminAuthRecord = {
+        id: 'primary',
+        username: validated.username,
+        passwordHash,
+        activeSessionTokenHash: tokenHash,
+        activeSessionId: sessionId,
+        activeSessionDevice: deviceLabel,
+        activeSessionStartedAt: nowIso,
+        activeSessionLastSeenAt: nowIso,
+        activeSessionExpiresAt: expiresAt,
+        updatedAt: nowIso,
+      };
+      await supabaseStorage.upsertAdminAuthRecord(rec);
+      setAdminSessionCookie(req, res, sessionToken);
+      res.json({
+        ok: true,
+        authenticated: true,
+        adminUsername: rec.username,
+        sessionId,
+        sessionToken,
+        activeInstance: buildActiveInstanceInfo(rec),
+      });
+    } catch (err) {
+      console.error('[AdminAuth] Claim error:', err);
+      res.status(500).json({ code: 'ADMIN_CLAIM_FAILED', message: 'Failed to initialize single Admin account.' });
+    }
+  });
+
+  // Single-Admin Login with Strict Single-Instance Lock (409 conflict unless forceTakeover: true)
+  app.post('/api/v1/admin/auth/login', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const ipKey = String(req.headers['x-forwarded-for'] || req.ip || 'local').split(',')[0].trim();
+      const now = Date.now();
+      const bucket = adminLoginAttempts.get(ipKey);
+      if (bucket && bucket.resetAt > now && bucket.count >= 8) {
+        res.status(429).json({
+          code: 'TOO_MANY_ATTEMPTS',
+          message: 'Too many failed admin sign-in attempts. Please wait 15 minutes and try again.',
+        });
+        return;
+      }
+
+      const { username, password, forceTakeover } = req.body as {
+        username?: string;
+        password?: string;
+        forceTakeover?: boolean;
+      };
+      const validated = validateAdminCredentialsInput(username || '', password || '');
+      if (!validated.ok) {
+        res.status(400).json({ code: 'INVALID_INPUT', message: validated.message });
+        return;
+      }
+
+      const verified = await verifyAdminCredentials(validated.username, validated.password);
+      if (verified.source === 'none') {
+        res.status(409).json({
+          code: 'ADMIN_SETUP_REQUIRED',
+          message: 'No single Admin account configured yet. Complete first-run setup.',
+        });
+        return;
+      }
+      if (!verified.ok) {
+        const nextCount = bucket && bucket.resetAt > now ? bucket.count + 1 : 1;
+        adminLoginAttempts.set(ipKey, { count: nextCount, resetAt: now + 15 * 60 * 1000 });
+        res.status(401).json({
+          code: 'INVALID_ADMIN_CREDENTIALS',
+          message: 'Incorrect Admin ID or password.',
+        });
+        return;
+      }
+
+      adminLoginAttempts.delete(ipKey);
+
+      const { token: callerToken } = extractAdminToken(req);
+      const callerTokenHash = callerToken ? hashSessionToken(callerToken) : null;
+      const decision = evaluateSingleInstanceLock({
+        activeTokenHash: verified.dbRecord?.activeSessionTokenHash,
+        activeExpiresAt: verified.dbRecord?.activeSessionExpiresAt,
+        callerTokenHash,
+        forceTakeover: Boolean(forceTakeover),
+        nowMs: now,
+      });
+
+      if (decision === 'conflict') {
+        res.status(409).json({
+          code: 'ADMIN_SESSION_ACTIVE',
+          message: 'Admin is already signed in on another browser or device. Only 1 active admin instance is allowed at a time.',
+          activeInstance: buildActiveInstanceInfo(verified.dbRecord, now),
+        });
+        return;
+      }
+
+      const nowIso = new Date(now).toISOString();
+      const expiresAt = new Date(now + ADMIN_SESSION_TTL_MS).toISOString();
+      const sessionToken = generateOpaqueToken(32);
+      const tokenHash = hashSessionToken(sessionToken);
+      const sessionId = `ADM-${now.toString(36).toUpperCase()}`;
+      const deviceLabel = describeUserAgent(req.header('user-agent'));
+      const passwordHashToStore =
+        verified.dbRecord?.passwordHash || (await hashPassword(validated.password));
+
+      const nextRecord: AdminAuthRecord = {
+        id: 'primary',
+        username: verified.canonicalUsername,
+        passwordHash: passwordHashToStore,
+        activeSessionTokenHash: tokenHash,
+        activeSessionId: sessionId,
+        activeSessionDevice: deviceLabel,
+        activeSessionStartedAt: nowIso,
+        activeSessionLastSeenAt: nowIso,
+        activeSessionExpiresAt: expiresAt,
+        updatedAt: nowIso,
+      };
+      await supabaseStorage.upsertAdminAuthRecord(nextRecord);
+      setAdminSessionCookie(req, res, sessionToken);
+
+      if (decision === 'replace') {
+        emitRealtime('admin.session_revoked', 'admin', {
+          newSessionId: sessionId,
+          deviceLabel,
+          replacedAt: nowIso,
+        });
+      }
+
+      writeAudit(
+        { name: nextRecord.username, role: 'Owner' },
+        decision === 'replace' ? 'ADMIN_TAKEOVER_LOGIN' : 'ADMIN_LOGIN',
+        'AdminInstance',
+        sessionId,
+        decision === 'replace' ? verified.dbRecord?.activeSessionDevice || 'previous' : '-',
+        deviceLabel,
+        req
+      );
+      persistDb();
+
+      res.json({
+        ok: true,
+        authenticated: true,
+        replacedPrevious: decision === 'replace',
+        adminUsername: nextRecord.username,
+        sessionId,
+        sessionToken,
+        activeInstance: buildActiveInstanceInfo(nextRecord, now),
+      });
+    } catch (err) {
+      console.error('[AdminAuth] Login error:', err);
+      res.status(500).json({ code: 'ADMIN_LOGIN_FAILED', message: 'Unable to complete admin sign-in right now.' });
+    }
+  });
+
+  // Global Single-Admin + Single-Instance Guard for EVERY /api/v1/admin/* endpoint below
+  app.use('/api/v1/admin', async (req, res, next) => {
+    const resolved = await resolveActiveAdminSession(req);
+    if (!resolved.ok) {
+      if (resolved.code === 'ADMIN_SESSION_REPLACED') {
+        clearAdminSessionCookie(req, res);
+      }
+      res.status(401).json({
+        code: resolved.code,
+        message: resolved.message,
+        activeInstance: buildActiveInstanceInfo(resolved.record),
+      });
+      return;
+    }
+
+    const hostHeader = String(req.header('x-forwarded-host') || req.header('host') || '');
+    const csrfOk = isCsrfSafeAdminMutation({
+      method: req.method,
+      hasBearerToken: resolved.viaBearer,
+      origin: req.header('origin'),
+      host: hostHeader,
+      xRequestedWith: req.header('x-requested-with'),
+    });
+    if (!csrfOk) {
+      res.status(403).json({
+        code: 'CSRF_ORIGIN_MISMATCH',
+        message: 'Cross-site admin mutation blocked.',
+      });
+      return;
+    }
+
+    (req as AdminAuthedRequest).adminAuth = resolved.context;
+
+    // Rolling last-seen heartbeat (throttled to once every 30s)
+    const nowMs = Date.now();
+    if (nowMs - lastAdminTouchMs > 30000) {
+      lastAdminTouchMs = nowMs;
+      void supabaseStorage.touchAdminSessionLastSeen(
+        resolved.context.tokenHash,
+        new Date(nowMs).toISOString(),
+        new Date(nowMs + ADMIN_SESSION_TTL_MS).toISOString()
+      );
+    }
+
+    next();
+  });
+
+  // Single-Admin Sign Out (releases global single-instance lock immediately)
+  app.post('/api/v1/admin/auth/logout', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const authed = (req as AdminAuthedRequest).adminAuth;
+      if (authed?.tokenHash) {
+        await supabaseStorage.clearAdminActiveSession(authed.tokenHash);
+        writeAudit(
+          { name: authed.username, role: 'Owner' },
+          'ADMIN_LOGOUT',
+          'AdminInstance',
+          authed.sessionId,
+          'active',
+          'signed_out',
+          req
+        );
+        persistDb();
+      }
+      clearAdminSessionCookie(req, res);
+      res.json({ ok: true });
+    } catch {
+      clearAdminSessionCookie(req, res);
+      res.json({ ok: true });
+    }
+  });
+
+  // Single-Admin Password Change (updates scrypt hash in Supabase public.admin_auth)
+  app.post('/api/v1/admin/auth/change-password', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const authed = (req as AdminAuthedRequest).adminAuth!;
+      const { currentPassword, newPassword } = req.body as {
+        currentPassword?: string;
+        newPassword?: string;
+      };
+      if (!currentPassword || !newPassword || newPassword.length < 8) {
+        res.status(400).json({
+          code: 'INVALID_PASSWORD',
+          message: 'Enter your current password and a new password of at least 8 characters.',
+        });
+        return;
+      }
+      const verified = await verifyAdminCredentials(authed.username, currentPassword);
+      if (!verified.ok) {
+        res.status(401).json({ code: 'WRONG_PASSWORD', message: 'Current admin password is incorrect.' });
+        return;
+      }
+      const existing = await supabaseStorage.getAdminAuthRecord();
+      const nextHash = await hashPassword(newPassword);
+      const nowIso = new Date().toISOString();
+      await supabaseStorage.upsertAdminAuthRecord({
+        id: 'primary',
+        username: existing?.username || authed.username,
+        passwordHash: nextHash,
+        activeSessionTokenHash: existing?.activeSessionTokenHash || authed.tokenHash,
+        activeSessionId: existing?.activeSessionId || authed.sessionId,
+        activeSessionDevice: existing?.activeSessionDevice || describeUserAgent(req.header('user-agent')),
+        activeSessionStartedAt: existing?.activeSessionStartedAt || nowIso,
+        activeSessionLastSeenAt: nowIso,
+        activeSessionExpiresAt: existing?.activeSessionExpiresAt || new Date(Date.now() + ADMIN_SESSION_TTL_MS).toISOString(),
+        updatedAt: nowIso,
+      });
+      writeAudit(
+        { name: authed.username, role: 'Owner' },
+        'ADMIN_PASSWORD_CHANGED',
+        'AdminAuth',
+        'primary',
+        '***',
+        'updated',
+        req
+      );
+      persistDb();
+      const envOverrideActive = Boolean(getEnvAdminCredentials());
+      res.json({
+        ok: true,
+        envOverrideActive,
+        message: envOverrideActive
+          ? 'Saved in Supabase. Note: ADMIN_PASSWORD environment variable currently takes precedence until updated in host secrets.'
+          : 'Admin password updated securely in Supabase.',
+      });
+    } catch (err) {
+      console.error('[AdminAuth] Password change error:', err);
+      res.status(500).json({ code: 'PASSWORD_CHANGE_FAILED', message: 'Could not update admin password.' });
+    }
+  });
+
+  app.get('/api/v1/admin/supabase-status', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    supabaseHeartbeatSeq += 1;
+    const report = await verifySupabaseConnectivityAndOrdersWrite(supabaseStorage, {
+      includeWriteTest: false,
+      cachedWriteResult: lastOrdersWriteSanityCheck,
+      cachedCartSessionResult: lastCartSessionCheck,
+      heartbeatSeq: supabaseHeartbeatSeq,
+    });
+    res.status(report.reachable ? 200 : 503).json({
+      ok: report.reachable && report.instance.isExpectedInstance,
+      ...report,
+    });
+  });
+
+  app.get('/api/v1/admin/supabase-heartbeat', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    supabaseHeartbeatSeq += 1;
+    const ping = await supabaseStorage.pingSelectOne();
+    res.status(ping.ok ? 200 : 503).json({
+      ...ping,
+      seq: supabaseHeartbeatSeq,
+    });
+  });
+
+  app.post('/api/v1/admin/supabase-diagnostics/test-write', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    supabaseHeartbeatSeq += 1;
+    const report = await verifySupabaseConnectivityAndOrdersWrite(supabaseStorage, {
+      includeWriteTest: true,
+      cachedCartSessionResult: lastCartSessionCheck,
+      heartbeatSeq: supabaseHeartbeatSeq,
+    });
+    if (report.ordersWriteCheck) {
+      lastOrdersWriteSanityCheck = report.ordersWriteCheck;
+    }
+    res.status(report.health === 'reachable' ? 200 : 503).json({
+      ok: report.health === 'reachable',
+      ...report,
+    });
+  });
+
+  app.post('/api/v1/admin/supabase-diagnostics/test-cart-session', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    supabaseHeartbeatSeq += 1;
+    const report = await verifySupabaseConnectivityAndOrdersWrite(supabaseStorage, {
+      includeWriteTest: false,
+      includeCartSessionTest: true,
+      cachedWriteResult: lastOrdersWriteSanityCheck,
+      heartbeatSeq: supabaseHeartbeatSeq,
+    });
+    if (report.cartSessionCheck) {
+      lastCartSessionCheck = report.cartSessionCheck;
+    }
+    res.status(report.health === 'reachable' ? 200 : 503).json({
+      ok: report.health === 'reachable',
+      ...report,
+    });
+  });
+
   app.get('/api/v1/home', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    const supabaseStatus = supabaseStorage.getStatus();
     res.json({
       siteConfig: db.siteConfig,
       products: db.products.filter((p) => p.status === 'live'),
@@ -501,6 +1380,11 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
         grievanceOfficer: db.settings.grievanceOfficer,
       },
       shippingRule: db.shippingRule,
+      backendHealth: {
+        databaseMode: supabaseStatus.mode,
+        supabaseConnected: supabaseStatus.connected,
+        isLocalFallback: supabaseStorage.config.mode === 'sqlite_fallback',
+      },
     });
   });
 
@@ -856,8 +1740,14 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       });
       res.json({ ok: true, ...result });
     } catch (err) {
-      const mapped = mapGeminiError(err);
-      res.status(mapped.status).json({ ok: false, code: mapped.code, message: mapped.message });
+      const mapped = mapGeminiError(err, resolveChatRole(roleId).model);
+      const httpStatus = toProxySafeErrorStatus(mapped.status);
+      res.status(httpStatus).json({
+        ok: false,
+        code: mapped.code,
+        message: mapped.message,
+        upstreamStatus: mapped.status,
+      });
     }
   });
 
@@ -899,7 +1789,7 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
         res.end();
       }
     } catch (err) {
-      const mapped = mapGeminiError(err);
+      const mapped = mapGeminiError(err, resolveChatRole(roleId).model);
       if (!closed) {
         res.write(`data: ${JSON.stringify({ error: true, code: mapped.code, status: mapped.status, message: mapped.message })}\n\n`);
         res.end();
@@ -907,453 +1797,313 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     }
   });
 
-  // Auth: Mobile +91 OTP
-  app.post('/api/v1/auth/otp/send', (req, res) => {
-    const normalized = normalizeIndianPhone(String(req.body.phone || ''));
-    if (!normalized) {
-      res.status(400).json({ code: 'INVALID_PHONE', message: 'Please enter a valid 10-digit Indian mobile number.' });
-      return;
-    }
-    const code = String(Math.floor(100000 + Math.random() * 900000));
-    otpStore.set(normalized, { code, expiresAt: Date.now() + 5 * 60 * 1000, attempts: 0 });
-    res.json({ ok: true, phone: normalized, provider: 'firebase-phone-auth' });
-  });
+  // ==================== 100% SUPABASE AUTH, SESSIONS & PERSISTENT CARTS ====================
 
-  app.post('/api/v1/auth/otp/verify', (req, res) => {
-    const normalized = normalizeIndianPhone(String(req.body.phone || ''));
-    const otp = String(req.body.otp || '').trim();
-    const name = String(req.body.name || '').trim();
-    if (!normalized) {
-      res.status(400).json({ code: 'INVALID_PHONE', message: 'Invalid phone number.' });
-      return;
-    }
-    const record = otpStore.get(normalized);
-    if (!record || record.expiresAt < Date.now()) {
-      res.status(400).json({ code: 'OTP_EXPIRED', message: 'OTP expired or not requested. Please resend.' });
-      return;
-    }
-    if (record.attempts >= 3) {
-      res.status(429).json({ code: 'OTP_LOCKED', message: 'Too many wrong attempts. Locked for 15 minutes.' });
-      return;
-    }
-    if (record.code !== otp) {
-      record.attempts += 1;
-      res.status(400).json({ code: 'INVALID_OTP', message: `Wrong OTP. ${3 - record.attempts} tries remaining.`, triesRemaining: 3 - record.attempts });
-      return;
-    }
-    otpStore.delete(normalized);
-
-    let customer = db.customers.find((c) => c.phone === normalized);
-    let isNew = false;
-    if (!customer) {
-      isNew = true;
-      customer = {
-        id: `cust-${Date.now()}`,
-        name: name || 'Valued Customer',
-        phone: normalized,
-        email: '',
-        language: 'en',
-        group: 'Regular',
-        walletPaise: 0,
-        auraPoints: 50, // Welcome bonus
-        referralCode: `AURA${Math.floor(1000 + Math.random() * 9000)}`,
-        totalOrders: 0,
-        totalSpentPaise: 0,
-        failedCodCount: 0,
-        codAllowed: true,
-        marketingConsent: true,
-        consentAt: new Date().toISOString(),
-        blocked: false,
-        notes: '',
-        city: 'Chennai',
-        pincode: '600001',
-        createdAt: new Date().toISOString(),
-      };
-      db.customers.unshift(customer);
-      persistDb();
-    } else if (name && customer.name === 'Valued Customer') {
-      customer.name = name;
-      persistDb();
-    }
-
-    const addresses = db.addresses.filter((a) => a.customerId === customer!.id);
-    const orders = db.orders.filter((o) => o.customerId === customer!.id || o.customerPhone === customer!.phone);
-    res.json({ ok: true, isNew, customer, addresses, orders });
-  });
-
-  // Auth: Real-Time Firebase Auth Sync (Google, Email/Password & Phone SMS -> Express Customer & Orders)
-  const handleFirebaseAuthSync = (req: express.Request, res: express.Response) => {
-    const { uid, email, name, photoURL, phone, provider } = req.body as {
-      uid?: string;
-      email?: string;
-      name?: string;
-      photoURL?: string;
-      phone?: string;
-      provider?: string;
-    };
-    const cleanUid = String(uid || '').trim();
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    const normalizedPhone = phone ? normalizeIndianPhone(phone) : null;
-
-    if (!cleanUid && !cleanEmail && !normalizedPhone) {
-      res.status(400).json({ code: 'INVALID_FIREBASE_USER', message: 'Firebase user UID, email, or phone number is required.' });
-      return;
-    }
-
-    let customer = db.customers.find(
-      (c) =>
-        (cleanUid && c.uid === cleanUid) ||
-        (cleanEmail && c.email?.toLowerCase() === cleanEmail) ||
-        (normalizedPhone && c.phone === normalizedPhone)
-    );
-
-    let isNew = false;
-    if (!customer) {
-      isNew = true;
-      const defaultName =
-        String(name || '').trim() ||
-        (cleanEmail ? cleanEmail.split('@')[0] : '') ||
-        (normalizedPhone ? `Customer ${normalizedPhone.slice(-4)}` : 'Valued Customer');
-      customer = {
-        id: `cust-fb-${cleanUid.slice(0, 12) || Date.now()}`,
-        uid: cleanUid || undefined,
-        photoURL: photoURL || undefined,
-        name: defaultName,
-        phone: normalizedPhone || '',
-        email: cleanEmail,
-        language: 'en',
-        group: 'Regular',
-        walletPaise: 0,
-        auraPoints: 50,
-        referralCode: `AURA${Math.floor(1000 + Math.random() * 9000)}`,
-        totalOrders: 0,
-        totalSpentPaise: 0,
-        failedCodCount: 0,
-        codAllowed: true,
-        marketingConsent: true,
-        consentAt: new Date().toISOString(),
-        blocked: false,
-        notes: `Signed in via Firebase (${provider || 'auth'})`,
-        city: 'Madurai',
-        pincode: '625001',
-        createdAt: new Date().toISOString(),
-      };
-      db.customers.unshift(customer);
-      persistDb();
-    } else {
-      if (cleanUid) customer.uid = cleanUid;
-      if (cleanEmail) customer.email = cleanEmail;
-      if (photoURL) customer.photoURL = photoURL;
-      if (name && String(name).trim() && (!customer.name || customer.name === 'Valued Customer' || customer.name.startsWith('Customer '))) {
-        customer.name = String(name).trim();
+  // Hydrate active customer session (or guest cart) directly from Supabase PostgreSQL
+  app.get('/api/v1/session', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      await refreshFromSupabaseIfNeeded(true);
+      const guestId = getOrCreateGuestId(req, res);
+      const resolved = await resolveSession(req);
+      if (resolved) {
+        const { customer } = resolved;
+        const liveCart =
+          (await supabaseStorage.getCustomerCartDirect(customer.id)) ||
+          getCustomerCartRecord(customer.id, customer.uid) || {
+            customerId: customer.id,
+            lines: [],
+            updatedAt: new Date().toISOString(),
+          };
+        const orders = filterOrdersForCustomer(db.orders, customer);
+        const addresses = db.addresses.filter((a) => a.customerId === customer.id);
+        const subscriptions = db.subscriptions.filter((s) => s.customerId === customer.id);
+        const claims = db.claims.filter((c) => c.customerId === customer.id);
+        res.json({
+          ok: true,
+          authenticated: true,
+          guestId,
+          customer: sanitizeCustomerForClient(customer),
+          cart: liveCart,
+          orders,
+          addresses,
+          subscriptions,
+          claims,
+        });
+        return;
       }
-      if (normalizedPhone) customer.phone = normalizedPhone;
-      persistDb();
-    }
 
-    const addresses = db.addresses.filter((a) => a.customerId === customer!.id);
-    const orders = db.orders.filter(
-      (o) =>
-        o.customerId === customer!.id ||
-        (cleanUid && o.uid === cleanUid) ||
-        (cleanEmail && o.customerEmail?.toLowerCase() === cleanEmail) ||
-        (customer!.phone && o.customerPhone === customer!.phone)
-    );
-    res.json({ ok: true, isNew, customer, addresses, orders });
+      const guestCartKey = buildGuestCartCustomerId(guestId);
+      const guestCart =
+        (guestCartKey ? await supabaseStorage.getCustomerCartDirect(guestCartKey) : null) ||
+        (guestCartKey ? getCustomerCartRecord(guestCartKey) : null) || {
+          customerId: guestCartKey,
+          lines: [],
+          updatedAt: new Date().toISOString(),
+        };
+      res.json({
+        ok: true,
+        authenticated: false,
+        guestId,
+        customer: null,
+        cart: guestCart,
+        orders: [],
+        addresses: [],
+        subscriptions: [],
+        claims: [],
+      });
+    } catch (err) {
+      console.error('[Session] Error loading session:', err);
+      res.status(500).json({ ok: false, code: 'SESSION_ERROR', message: 'Unable to load session from Supabase.' });
+    }
+  });
+
+  // Universal Persistent Cart (works for both signed-in customers and guest visitors via Supabase customer_carts)
+  app.get('/api/v1/cart', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      await ensureSupabaseHydrated();
+      const guestId = getOrCreateGuestId(req, res);
+      const resolved = await resolveSession(req);
+      const targetId = resolved ? resolved.customer.id : buildGuestCartCustomerId(guestId);
+      const liveCart =
+        (await supabaseStorage.getCustomerCartDirect(targetId)) ||
+        getCustomerCartRecord(targetId, resolved?.customer.uid) || {
+          customerId: targetId,
+          lines: [],
+          updatedAt: new Date().toISOString(),
+        };
+      res.json({ ok: true, guestId, authenticated: Boolean(resolved), cart: liveCart });
+    } catch (err) {
+      console.error('[Cart] GET error:', err);
+      res.status(500).json({ ok: false, code: 'CART_LOAD_ERROR', message: 'Unable to load cart from Supabase.' });
+    }
+  });
+
+  app.put('/api/v1/cart', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      await ensureSupabaseHydrated();
+      const guestId = getOrCreateGuestId(req, res);
+      const resolved = await resolveSession(req);
+      const { lines = [], appliedCoupon } = req.body as {
+        lines?: CartLineInput[];
+        appliedCoupon?: string;
+      };
+      const targetId = resolved ? resolved.customer.id : buildGuestCartCustomerId(guestId);
+      const record = saveCustomerCartRecord(targetId, resolved?.customer.uid, lines, appliedCoupon);
+      if (sqlDb) {
+        try {
+          saveAuraDatabaseToSql(sqlDb, db as PersistedAuraDatabase);
+        } catch (e) {
+          console.error('SQL cart mirror error:', e);
+        }
+      }
+      const saveRes = await supabaseStorage.upsertCustomerCartDirect(record);
+      if (!saveRes.ok && supabaseStorage.config.mode !== 'sqlite_fallback') {
+        res.status(500).json({ ok: false, code: 'CART_SAVE_ERROR', message: saveRes.error || 'Failed to save cart to Supabase.' });
+        return;
+      }
+      if (resolved) {
+        emitRealtime('cart.updated', `customer:${resolved.customer.id}`, {
+          customerId: resolved.customer.id,
+          lines: record.lines,
+          appliedCoupon: record.appliedCoupon || '',
+        });
+      }
+      res.json({ ok: true, guestId, authenticated: Boolean(resolved), cart: record });
+    } catch (err) {
+      console.error('[Cart] PUT error:', err);
+      res.status(500).json({ ok: false, code: 'CART_SAVE_ERROR', message: 'Unable to save cart to Supabase.' });
+    }
+  });
+
+  // Firebase Auth Bridge (Google Popup, Firebase Email/Password, Firebase +91 Phone OTP)
+  app.post('/api/v1/auth/firebase', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      await refreshFromSupabaseIfNeeded(true);
+      const guestId = getOrCreateGuestId(req, res);
+      const { idToken, name, phone, localCart, appliedCoupon } = req.body as {
+        idToken?: string;
+        name?: string;
+        phone?: string;
+        localCart?: CartLineInput[];
+        appliedCoupon?: string;
+      };
+      if (!idToken || typeof idToken !== 'string' || idToken.trim().length < 20) {
+        res.status(400).json({ code: 'MISSING_TOKEN', message: 'Firebase ID token is required.' });
+        return;
+      }
+
+      let verified;
+      try {
+        verified = await verifyFirebaseIdToken(idToken);
+      } catch (verifyErr) {
+        const message = verifyErr instanceof Error ? verifyErr.message : 'Invalid Firebase authentication token.';
+        res.status(401).json({ code: 'INVALID_FIREBASE_TOKEN', message });
+        return;
+      }
+
+      if (verified.signInProvider !== 'google.com') {
+        res.status(403).json({
+          code: 'GOOGLE_ONLY_AUTH',
+          message: 'Please continue with Google to sign in or create an account.',
+        });
+        return;
+      }
+
+      const verifiedPhone = normalizeIndianPhone(verified.phoneNumber || phone || '') || verified.phoneNumber || '';
+      const cleanEmail = verified.email ? normalizeEmail(verified.email) : '';
+      const preferredName = String(name || verified.name || '').trim().slice(0, 120);
+
+      let customer = matchCustomerAccount(db.customers, {
+        uid: verified.uid,
+        email: cleanEmail || undefined,
+        phone: verifiedPhone || undefined,
+      });
+
+      let isNew = false;
+      let mutated = false;
+      const nowIso = new Date().toISOString();
+
+      if (!customer) {
+        isNew = true;
+        mutated = true;
+        customer = {
+          id: `cust-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          uid: verified.uid,
+          photoURL: verified.picture || undefined,
+          name: preferredName || (cleanEmail ? cleanEmail.split('@')[0] : 'Aura Customer'),
+          phone: verifiedPhone,
+          email: cleanEmail,
+          language: 'en',
+          group: 'Regular',
+          walletPaise: 0,
+          auraPoints: 50,
+          referralCode: `AURA${Math.floor(1000 + Math.random() * 9000)}`,
+          totalOrders: 0,
+          totalSpentPaise: 0,
+          failedCodCount: 0,
+          codAllowed: true,
+          marketingConsent: true,
+          consentAt: nowIso,
+          blocked: false,
+          notes: `Verified via Firebase (${verified.signInProvider})`,
+          city: 'Madurai',
+          pincode: '625001',
+          createdAt: nowIso,
+        };
+        db.customers.unshift(customer);
+      } else {
+        if (customer.uid !== verified.uid) {
+          customer.uid = verified.uid;
+          mutated = true;
+        }
+        if (verified.picture && customer.photoURL !== verified.picture) {
+          customer.photoURL = verified.picture;
+          mutated = true;
+        }
+        if (cleanEmail && !customer.email) {
+          customer.email = cleanEmail;
+          mutated = true;
+        }
+        if (verifiedPhone && !customer.phone) {
+          customer.phone = verifiedPhone;
+          mutated = true;
+        }
+        if (preferredName && (!customer.name || customer.name === 'Valued Customer' || customer.name === 'Aura Customer')) {
+          customer.name = preferredName;
+          mutated = true;
+        }
+      }
+
+      await supabaseStorage.upsertCustomerAuthAccount({
+        customerId: customer.id,
+        email: customer.email || '',
+        phone: customer.phone || '',
+        passwordHash: '',
+        provider:
+          verified.signInProvider === 'google.com'
+            ? 'google'
+            : verified.signInProvider === 'phone'
+            ? 'phone'
+            : 'email',
+        createdAt: customer.createdAt || nowIso,
+        updatedAt: nowIso,
+      });
+
+      const cleanLocalCart = sanitizeCartLines(localCart);
+      const merged = await mergeGuestAndLocalCartIntoCustomer(customer, guestId, cleanLocalCart, appliedCoupon);
+      if (mutated || merged.mutated) {
+        await persistDbNow();
+      }
+      const guestCartKey = buildGuestCartCustomerId(guestId);
+      if (guestCartKey) await supabaseStorage.deleteCustomerCartDirect(guestCartKey);
+
+      const sessionToken = await issueCustomerSession(req, res, customer, guestId);
+      const addresses = db.addresses.filter((a) => a.customerId === customer!.id);
+      const orders = filterOrdersForCustomer(db.orders, customer!);
+      const safeCustomer = sanitizeCustomerForClient(customer);
+
+      emitRealtime('customer.synced', `customer:${customer.id}`, {
+        customer: safeCustomer,
+        cart: merged.cartRecord,
+      });
+
+      res.json({
+        ok: true,
+        isNew,
+        provider: verified.signInProvider,
+        guestId,
+        sessionToken,
+        customer: safeCustomer,
+        addresses,
+        orders,
+        cart: merged.cartRecord,
+      });
+    } catch (err) {
+      console.error('[Auth] Firebase token exchange error:', err);
+      res.status(500).json({ code: 'FIREBASE_AUTH_FAILED', message: 'Unable to complete sign-in right now.' });
+    }
+  });
+
+  // Non-Google customer auth methods disabled — customer sign-in/sign-up is Google-only
+  const rejectNonGoogleCustomerAuth = (_req: express.Request, res: express.Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(403).json({
+      code: 'GOOGLE_ONLY_AUTH',
+      message: 'Please continue with Google to sign in or create an account.',
+    });
   };
+  app.post('/api/v1/auth/signup', rejectNonGoogleCustomerAuth);
+  app.post('/api/v1/auth/signin', rejectNonGoogleCustomerAuth);
+  app.post('/api/v1/auth/reset-password', rejectNonGoogleCustomerAuth);
+  app.post('/api/v1/auth/otp/send', rejectNonGoogleCustomerAuth);
+  app.post('/api/v1/auth/otp/verify', rejectNonGoogleCustomerAuth);
 
-  app.post('/api/v1/auth/google', handleFirebaseAuthSync);
-  app.post('/api/v1/auth/firebase', handleFirebaseAuthSync);
-
-  // Scraped Delhivery Business Rate Card & Origin metadata
-  app.get('/api/v1/shipping/delhivery-rate-card', (_req, res) => {
-    res.json({
-      ok: true,
-      origin: DELHIVERY_ORIGIN,
-      rateCard: DELHIVERY_SCRAPED_RATE_CARD,
-    });
-  });
-
-  // Delhivery One B2C: Live Pincode Serviceability API (/c/api/pin-codes/json/)
-  app.get('/api/v1/shipping/delhivery/serviceability', async (req, res) => {
-    const cleanPin = String(req.query.pincode || '').trim();
-    if (!/^[1-9]\d{5}$/.test(cleanPin)) {
-      res.status(400).json({ code: 'INVALID_PINCODE', message: 'Enter a valid 6-digit Indian pincode.' });
-      return;
-    }
-    if (isMaduraiPincode(cleanPin)) {
-      res.json({
-        ok: true,
-        pincode: cleanPin,
-        serviceable: true,
-        isInsideMadurai: true,
-        city: 'Madurai',
-        district: 'Madurai',
-        stateCode: 'TN',
-        prepaid: true,
-        cod: false,
-        pickup: true,
-        repl: true,
-        isOda: false,
-        remarks: 'Inside Madurai — FREE Local Mill Delivery (₹0)',
-        source: 'local_madurai',
-      });
-      return;
-    }
+  // Supabase Sign-Out (revokes session in Supabase customer_sessions & clears cookie)
+  app.post('/api/v1/auth/signout', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     try {
-      const live = await checkDelhiveryServiceability(cleanPin);
-      if (live) {
-        res.json({ ok: true, isInsideMadurai: false, ...live });
-        return;
+      const bearer = extractBearerToken(req.header('authorization'));
+      const cookies = parseCookieHeader(req.header('cookie'));
+      const token = bearer || cookies[SESSION_COOKIE_NAME] || '';
+      if (token && token.length >= 16) {
+        await supabaseStorage.deleteCustomerSessionByTokenHash(hashSessionToken(token));
       }
-    } catch (err) {
-      console.warn('Delhivery live serviceability fallback:', err instanceof Error ? err.message : err);
+      appendSetCookie(
+        res,
+        buildCookieHeaderValue(SESSION_COOKIE_NAME, '', {
+          maxAgeSeconds: 0,
+          secure: isSecureReq(req),
+          httpOnly: true,
+        })
+      );
+      res.json({ ok: true });
+    } catch {
+      res.json({ ok: true });
     }
-    const zone = classifyDelhiveryZone(cleanPin);
-    const isBlocked = db.shippingRule.blockedPincodes.includes(cleanPin);
-    res.json({
-      ok: true,
-      pincode: cleanPin,
-      serviceable: !isBlocked,
-      isInsideMadurai: false,
-      city: zone.zoneLabel,
-      district: zone.zoneLabel,
-      stateCode: '',
-      prepaid: !isBlocked,
-      cod: false,
-      pickup: !isBlocked,
-      repl: false,
-      isOda: zone.zoneCode === 'zone_e_special',
-      remarks: isBlocked ? 'Blocked by store rule' : `${zone.zoneLabel} (${zone.surfaceTatDays}d Surface / ${zone.expressTatDays}d Air)`,
-      source: 'fallback_rate_card',
-    });
-  });
-
-  // Delhivery One B2C: Expected TAT API (/api/dc/expected_tat)
-  app.get('/api/v1/shipping/delhivery/tat', async (req, res) => {
-    const destinationPin = String(req.query.destinationPin || req.query.pincode || '').trim();
-    const mode: DelhiveryShippingMode = String(req.query.mode || 'Surface').toLowerCase() === 'express' ? 'Express' : 'Surface';
-    if (!/^[1-9]\d{5}$/.test(destinationPin)) {
-      res.status(400).json({ code: 'INVALID_PINCODE', message: 'Enter a valid 6-digit destination pincode.' });
-      return;
-    }
-    if (isMaduraiPincode(destinationPin)) {
-      const edd = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-      res.json({
-        ok: true,
-        originPin: DELHIVERY_ORIGIN.pincode,
-        destinationPin,
-        mode: 'Local',
-        expectedDeliveryDate: edd,
-        tatDays: 1,
-        source: 'local_madurai',
-      });
-      return;
-    }
-    try {
-      const liveTat = await fetchDelhiveryExpectedTat({ destinationPin, mode });
-      if (liveTat) {
-        res.json({ ok: true, ...liveTat });
-        return;
-      }
-    } catch (err) {
-      console.warn('Delhivery expected TAT fallback:', err instanceof Error ? err.message : err);
-    }
-    const zone = classifyDelhiveryZone(destinationPin);
-    const tatDays = mode === 'Express' ? zone.expressTatDays : zone.surfaceTatDays;
-    res.json({
-      ok: true,
-      originPin: DELHIVERY_ORIGIN.pincode,
-      destinationPin,
-      mode,
-      expectedDeliveryDate: new Date(Date.now() + tatDays * 86400000).toISOString().slice(0, 10),
-      tatDays,
-      source: 'fallback_rate_card',
-    });
-  });
-
-  // Delhivery One B2C: Real-Time Tracking Push Webhook (/api/v1/webhooks/delhivery)
-  app.post('/api/v1/webhooks/delhivery', (req, res) => {
-    const cfg = getDelhiveryConfig();
-    if (cfg.webhookSecret) {
-      const incomingSecret = String(
-        req.headers['x-delhivery-webhook-secret'] || req.headers['x-webhook-secret'] || req.query.secret || ''
-      ).trim();
-      if (incomingSecret !== cfg.webhookSecret) {
-        res.status(401).json({ ok: false, code: 'INVALID_WEBHOOK_SECRET', message: 'Invalid webhook secret.' });
-        return;
-      }
-    }
-    const body = req.body as {
-      Shipment?: {
-        AWB?: string;
-        ReferenceNo?: string;
-        Status?: { Status?: string; StatusType?: string; StatusLocation?: string; Instructions?: string };
-      };
-      waybill?: string;
-      status?: string;
-      statusType?: string;
-      location?: string;
-      instructions?: string;
-    };
-    const awb = String(body.Shipment?.AWB || body.waybill || '').trim();
-    const statusText = String(body.Shipment?.Status?.Status || body.status || '').trim();
-    const statusType = String(body.Shipment?.Status?.StatusType || body.statusType || '').trim();
-    const location = String(body.Shipment?.Status?.StatusLocation || body.location || '').trim();
-    const instructions = String(body.Shipment?.Status?.Instructions || body.instructions || '').trim();
-
-    if (!awb) {
-      res.status(400).json({ ok: false, code: 'MISSING_AWB', message: 'Webhook payload missing AWB/waybill.' });
-      return;
-    }
-
-    const ship = db.shipments.find((s) => s.awb === awb);
-    const order = db.orders.find((o) => o.awbNumber === awb || (ship && o.id === ship.orderId));
-    if (!ship && !order) {
-      res.json({ ok: true, matched: false, message: `No local shipment found for AWB ${awb}` });
-      return;
-    }
-
-    const mapped = mapDelhiveryStatusToInternal(statusText, statusType);
-    const nowIso = new Date().toISOString();
-    if (ship) {
-      ship.status = mapped.shipmentStatus;
-      ship.lastUpdateAt = nowIso;
-      if (mapped.shipmentStatus === 'failed_delivery') {
-        ship.attemptCount += 1;
-        ship.failureReason = instructions || statusText || 'Delivery attempt failed';
-      }
-    }
-    if (order) {
-      order.status = mapped.orderStatus;
-      order.updatedAt = nowIso;
-      order.events.push({
-        id: `ev-${Date.now()}`,
-        type: mapped.orderStatus,
-        message: `Delhivery Scan: ${statusText || mapped.shipmentStatus}${location ? ` (${location})` : ''}${instructions ? ` — ${instructions}` : ''}`,
-        actor: 'courier',
-        actorName: 'Delhivery One Webhook',
-        createdAt: nowIso,
-      });
-      if (mapped.shipmentStatus === 'rto_received' && ship && !ship.rtoRestored) {
-        ship.rtoRestored = true;
-        for (const item of order.items) {
-          const b = db.batches.find((bt) => bt.id === item.batchId);
-          if (b) {
-            b.qtyAvailable += item.qty;
-            b.status = 'active';
-          }
-          syncVariantStockFromBatches(item.variantId);
-        }
-        emitRealtime('stock.changed', 'public', { reason: 'delhivery_rto_restored' });
-      }
-    }
-    persistDb();
-    if (ship) emitRealtime('shipment.updated', 'admin', ship);
-    if (order) emitRealtime('order.status_changed', `order:${order.orderNumber}`, order);
-    res.json({ ok: true, matched: true, awb, shipmentStatus: mapped.shipmentStatus, orderStatus: mapped.orderStatus });
-  });
-
-  // Shipping serviceability & live Delhivery rates
-  app.post('/api/v1/shipping/rates', async (req, res) => {
-    const { pincode, city, lines = [], subtotalPaise = 0, isCod = false } = req.body as {
-      pincode: string;
-      city?: string;
-      lines: CartLineInput[];
-      subtotalPaise: number;
-      isCod?: boolean;
-    };
-    let weightGrams = 0;
-    for (const line of lines) {
-      const prod = db.products.find((p) => p.id === line.productId);
-      const variant = prod?.variants.find((v) => v.id === line.variantId);
-      if (variant) {
-        weightGrams += computeBillableWeightGrams(variant.weightGrams, variant.boxDimensionsCm, line.qty);
-      }
-    }
-    if (weightGrams === 0) weightGrams = 1060;
-
-    const cleanPin = String(pincode || '').trim();
-    let liveLocation: { city?: string; district?: string; state?: string; zone?: string } | null = null;
-    let liveDelhiverySurfacePaise: number | null = null;
-    let liveDelhiveryExpressPaise: number | null = null;
-    let liveDelhiveryServiceable: boolean | null = null;
-
-    if (/^[1-9]\d{5}$/.test(cleanPin) && !isMaduraiPincode(cleanPin, city)) {
-      const delhCfg = getDelhiveryConfig();
-      if (delhCfg.isConfigured) {
-        try {
-          const [svc, surfCharge, expCharge] = await Promise.all([
-            checkDelhiveryServiceability(cleanPin, delhCfg).catch(() => null),
-            fetchDelhiveryShippingCharges({ destinationPin: cleanPin, weightGrams, mode: 'Surface', cfg: delhCfg }).catch(() => null),
-            fetchDelhiveryShippingCharges({ destinationPin: cleanPin, weightGrams, mode: 'Express', cfg: delhCfg }).catch(() => null),
-          ]);
-          if (svc) {
-            liveDelhiveryServiceable = svc.serviceable;
-            liveLocation = { city: svc.city, district: svc.district, state: svc.stateCode };
-          }
-          if (surfCharge && surfCharge.totalAmountPaise > 0) liveDelhiverySurfacePaise = surfCharge.totalAmountPaise;
-          if (expCharge && expCharge.totalAmountPaise > 0) liveDelhiveryExpressPaise = expCharge.totalAmountPaise;
-        } catch {
-          // Fallback to rate card below
-        }
-      }
-
-      if (!liveLocation) {
-        try {
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 1800);
-          const locRes = await fetch(`${DELHIVERY_ORIGIN.endpoints.getLocation}?pincode=${cleanPin}`, {
-            signal: ctrl.signal,
-            headers: { Accept: 'application/json' },
-          });
-          clearTimeout(timer);
-          if (locRes.ok) {
-            const locJson = (await locRes.json()) as {
-              data?: Array<{ city?: string; district?: string; state?: string; zone?: string }>;
-            };
-            if (locJson?.data?.[0]) {
-              liveLocation = locJson.data[0];
-            }
-          }
-        } catch {
-          // Fallback to deterministic scraped Delhivery zone table
-        }
-      }
-    }
-
-    const result = calculateCourierRates({
-      partners: db.courierPartners,
-      rule: db.shippingRule,
-      pincode: cleanPin,
-      city: city || liveLocation?.district || liveLocation?.city,
-      weightGrams,
-      subtotalAfterDiscountsPaise: subtotalPaise,
-      isCod,
-    });
-
-    if (liveDelhiveryServiceable === false) {
-      result.serviceable = false;
-      result.reason = `Delhivery One reports pincode ${cleanPin} is currently non-serviceable (NSZ).`;
-      result.options = [];
-    } else if (result.serviceable && (liveDelhiverySurfacePaise || liveDelhiveryExpressPaise)) {
-      result.options = result.options.map((opt) => {
-        if ((opt.code === 'delhivery' || /delhivery/i.test(opt.name)) && opt.ratePaise > 0) {
-          const isExpress = /air|express/i.test(opt.name);
-          const override = isExpress ? liveDelhiveryExpressPaise : liveDelhiverySurfacePaise;
-          return override ? { ...opt, ratePaise: override } : opt;
-        }
-        return opt;
-      });
-    }
-
-    res.json({
-      ...result,
-      weightGrams,
-      origin: DELHIVERY_ORIGIN,
-      liveLocation,
-      delhiveryLiveApiUsed: Boolean(liveDelhiverySurfacePaise || liveDelhiveryExpressPaise || liveDelhiveryServiceable !== null),
-    });
   });
 
   // Cart price recalculation (Section 17.7)
@@ -1394,8 +2144,99 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     res.json({ breakdown });
   });
 
-  // Checkout start -> atomic stock reservation (10 mins)
-  app.post('/api/v1/checkout/start', (req, res) => {
+  // Real-time pre-submission inventory & pricing verification against live Supabase DB
+  app.post('/api/v1/checkout/verify', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    await refreshFromSupabaseIfNeeded(true);
+
+    // Expire any timed-out reservations before verifying live stock
+    const nowMs = Date.now();
+    for (const resv of db.stockReservations) {
+      if (resv.status === 'active' && new Date(resv.expiresAt).getTime() < nowMs) {
+        resv.status = 'released';
+        for (const item of resv.items) {
+          const prod = db.products.find((p) => p.variants.some((v) => v.id === item.variantId));
+          const variant = prod?.variants.find((v) => v.id === item.variantId);
+          if (variant) variant.reserved = Math.max(0, variant.reserved - item.qty);
+        }
+      }
+    }
+
+    const {
+      lines = [],
+      reservationId,
+      customerId,
+      couponCode,
+      useWalletPaise = 0,
+      usePoints = 0,
+      selectedShippingPaise,
+      pincode,
+      city,
+      stateCode = 'Tamil Nadu',
+      clientTotalPaise,
+    } = req.body as {
+      lines: CartLineInput[];
+      reservationId?: string;
+      customerId?: string;
+      couponCode?: string;
+      useWalletPaise?: number;
+      usePoints?: number;
+      selectedShippingPaise?: number;
+      pincode?: string;
+      city?: string;
+      stateCode?: string;
+      clientTotalPaise?: number;
+    };
+
+    const customer = customerId ? db.customers.find((c) => c.id === customerId) : null;
+    const breakdown = calculatePriceAndDiscounts({
+      lines,
+      products: db.products,
+      flashSales: db.siteConfig.flashSales,
+      combos: db.siteConfig.combos,
+      coupons: db.siteConfig.coupons,
+      couponCode,
+      customer,
+      useWalletPaise,
+      usePoints,
+      pointValuePaise: db.settings.pointValuePaise,
+      shippingRule: db.shippingRule,
+      selectedShippingPaise,
+      pincode,
+      city,
+      isCod: false,
+      stateCode,
+      roundOffTotal: db.settings.roundOffTotal,
+    });
+
+    const supabaseStatus = supabaseStorage.getStatus();
+    const databaseMode = supabaseStatus.connected ? supabaseStatus.mode : 'sqlite';
+    const verification = verifyCheckoutInventoryAndPricing({
+      lines,
+      products: db.products,
+      batches: db.batches,
+      reservations: db.stockReservations,
+      reservationId,
+      clientTotalPaise,
+      serverTotalPaise: breakdown.totalPaise,
+      databaseMode,
+    });
+
+    res.status(verification.canSubmit ? 200 : 409).json({
+      ok: verification.canSubmit,
+      verification,
+      breakdown,
+      databaseMode,
+      supabaseConnected: supabaseStatus.connected,
+      serverTime: new Date().toISOString(),
+    });
+  });
+
+  // Checkout start -> atomic stock reservation (10 mins) against live Supabase inventory
+  app.post('/api/v1/checkout/start', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
+
     const idempKey = req.header('Idempotency-Key');
     if (idempKey && idempotencyStore.has(idempKey)) {
       const cached = idempotencyStore.get(idempKey)!;
@@ -1409,7 +2250,15 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       return;
     }
 
-    // Check stock availability atomically
+    if (supabaseStorage.config.mode === 'sqlite_fallback') {
+      res.status(503).json({
+        code: 'SUPABASE_NOT_CONFIGURED',
+        message: 'Live Supabase database is not connected in this deployment environment (SUPABASE_DB_URL missing). Orders cannot be placed until Supabase is configured on this host.',
+      });
+      return;
+    }
+
+    // Check stock availability atomically against fresh DB state
     const reservedItems: Array<{ variantId: string; batchId: string; qty: number }> = [];
     for (const line of lines) {
       const prod = db.products.find((p) => p.id === line.productId);
@@ -1459,7 +2308,13 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       expiresAt,
       status: 'active',
     });
-    persistDb();
+    try {
+      await persistDbNow();
+    } catch (err) {
+      console.error('[Checkout/Start] Supabase persist error:', err);
+      res.status(500).json({ code: 'PERSIST_FAILED', message: 'Unable to reserve stock in Supabase. Please retry.' });
+      return;
+    }
     emitRealtime('stock.changed', 'public', { reason: 'checkout_reserved' });
 
     const body = { ok: true, reservationId, expiresAt };
@@ -1467,8 +2322,11 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     res.json(body);
   });
 
-  // Checkout confirm -> convert reservation, deduct FEFO batches, create order & GST invoice
+  // Checkout confirm -> real-time DB verify, convert reservation, deduct FEFO batches, create order & GST invoice
   app.post('/api/v1/checkout/confirm', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
+
     const idempKey = req.header('Idempotency-Key');
     if (idempKey && idempotencyStore.has(idempKey)) {
       const cached = idempotencyStore.get(idempKey)!;
@@ -1490,7 +2348,10 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       usePoints = 0,
       selectedCourierName,
       selectedShippingPaise,
+      deliverySlot,
+      packagingStyle,
       giftMessage,
+      source,
       utmSource,
       utmCampaign,
     } = req.body as {
@@ -1508,7 +2369,10 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       usePoints?: number;
       selectedCourierName?: string;
       selectedShippingPaise?: number;
+      deliverySlot?: DeliverySlotId;
+      packagingStyle?: PackagingStyleId;
       giftMessage?: string;
+      source?: 'website' | 'whatsapp' | 'phone';
       utmSource?: string;
       utmCampaign?: string;
     };
@@ -1524,22 +2388,57 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       return;
     }
 
-    // Find or create customer
+    // Refuse to fake-confirm an order when Supabase PostgreSQL/API is not configured in this deployment
+    if (supabaseStorage.config.mode === 'sqlite_fallback') {
+      res.status(503).json({
+        code: 'SUPABASE_NOT_CONFIGURED',
+        message: 'Live Supabase database is not connected in this deployment environment. Order was NOT placed—please configure SUPABASE_DB_URL.',
+      });
+      return;
+    }
+
+    // Real-time inventory verification against fresh Supabase DB before mutating stock or creating orders
+    const supabaseStatus = supabaseStorage.getStatus();
+    const preCheck = verifyCheckoutInventoryAndPricing({
+      lines,
+      products: db.products,
+      batches: db.batches,
+      reservations: db.stockReservations,
+      reservationId,
+      databaseMode: supabaseStatus.connected ? supabaseStatus.mode : 'sqlite',
+    });
+    if (!preCheck.canSubmit) {
+      res.status(409).json({
+        code: 'INVENTORY_VERIFICATION_FAILED',
+        message: preCheck.summary,
+        verification: preCheck,
+      });
+      return;
+    }
+
+    // Find or create customer (prioritizing verified Supabase session, then id/uid/email/phone)
+    const guestId = getOrCreateGuestId(req, res);
+    const resolvedSession = await resolveSession(req);
+    const cleanEmail = String(customerEmail || resolvedSession?.customer.email || '').trim().toLowerCase();
     let customer =
-      (customerId && db.customers.find((c) => c.id === customerId)) ||
-      (uid && db.customers.find((c) => c.uid === uid)) ||
-      db.customers.find((c) => c.phone === normalizedPhone);
+      resolvedSession?.customer ||
+      matchCustomerAccount(db.customers, {
+        customerId,
+        uid,
+        email: cleanEmail,
+        phone: normalizedPhone,
+      });
     if (!customer) {
       customer = {
-        id: `cust-${Date.now()}`,
+        id: customerId && customerId.trim() ? customerId.trim() : `cust-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         uid: uid || undefined,
         name: customerName || address.name || 'Customer',
         phone: normalizedPhone,
-        email: customerEmail || '',
+        email: cleanEmail,
         language: 'en',
         group: 'Regular',
         walletPaise: 0,
-        auraPoints: 0,
+        auraPoints: 50,
         referralCode: `AURA${Math.floor(1000 + Math.random() * 9000)}`,
         totalOrders: 0,
         totalSpentPaise: 0,
@@ -1555,11 +2454,38 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       };
       db.customers.unshift(customer);
     } else {
-      if (uid) customer.uid = uid;
-      if (customerEmail) customer.email = customerEmail;
+      if (uid && !customer.uid) customer.uid = uid;
+      if (cleanEmail && !customer.email) customer.email = cleanEmail;
+      if (normalizedPhone && !customer.phone) customer.phone = normalizedPhone;
+      if (
+        customerName &&
+        customerName.trim() &&
+        (!customer.name || customer.name === 'Valued Customer' || customer.name === 'Customer' || customer.name.startsWith('Customer '))
+      ) {
+        customer.name = customerName.trim();
+      }
+      if (address.city) customer.city = address.city;
+      if (address.pincode) customer.pincode = address.pincode;
     }
 
-    // Server-side recalculation (with Madurai Free Delivery + Delhivery Rate Card)
+    // Automatically store/deduplicate the checkout delivery address under this customer account
+    let savedCheckoutAddress: Address = {
+      ...address,
+      customerId: customer.id,
+      phone: normalizedPhone,
+      id: address.id || `addr-${Date.now()}`,
+    };
+    if (address?.line1 && address?.pincode) {
+      const addrResult = upsertCustomerAddress(db.addresses, customer.id, {
+        ...address,
+        name: address.name || customer.name,
+        phone: normalizedPhone,
+      });
+      db.addresses = addrResult.addresses;
+      savedCheckoutAddress = addrResult.savedAddress;
+    }
+
+    // Server-side recalculation (direct mill pricing without automatic logistics surcharge)
     const breakdown = calculatePriceAndDiscounts({
       lines,
       products: db.products,
@@ -1572,7 +2498,7 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       usePoints,
       pointValuePaise: db.settings.pointValuePaise,
       shippingRule: db.shippingRule,
-      selectedShippingPaise,
+      selectedShippingPaise: 0,
       pincode: address.pincode,
       city: address.city,
       isCod: false,
@@ -1583,7 +2509,15 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     // Deduct stock via FEFO batches
     const resv = reservationId ? db.stockReservations.find((r) => r.id === reservationId && r.status === 'active') : undefined;
     const orderItems: OrderItem[] = [];
-    const orderSeq = 1046 + db.orders.length;
+    const mutatedBatchesMap = new Map<string, Batch>();
+    const mutatedVariantsMap = new Map<string, { productId: string; variant: Product['variants'][number] }>();
+    const createdMovements: AuraDatabase['stockMovements'] = [];
+    const createdSubscriptions: AuraDatabase['subscriptions'] = [];
+    const maxOrderSeq = db.orders.reduce((max, o) => {
+      const m = String(o.orderNumber || '').match(/(\d+)$/);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 1045);
+    const orderSeq = maxOrderSeq + 1;
     const orderNumber = `AURA-2026-${orderSeq}`;
     const invoiceNumber = `${db.settings.invoicePrefix}${String(orderSeq).padStart(5, '0')}`;
     const orderId = `ord-${Date.now()}`;
@@ -1609,25 +2543,29 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
         const batch = db.batches.find((b) => b.id === alloc.batchId)!;
         batch.qtyAvailable = Math.max(0, batch.qtyAvailable - alloc.qty);
         if (batch.qtyAvailable === 0) batch.status = 'exhausted';
-        db.stockMovements.unshift({
+        mutatedBatchesMap.set(batch.id, batch);
+        const movement = {
           id: `sm-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
           variantId: variant.id,
           sku: variant.sku,
           productName: `${prod.nameEn} (${variant.sizeLabel})`,
           batchNumber: batch.batchNumber,
-          type: 'order',
+          type: 'order' as const,
           qty: -alloc.qty,
           reason: `Order ${orderNumber}`,
           orderId,
           staffName: 'System',
           createdAt: new Date().toISOString(),
-        });
+        };
+        db.stockMovements.unshift(movement);
+        createdMovements.push(movement);
       }
       syncVariantStockFromBatches(variant.id);
+      mutatedVariantsMap.set(variant.id, { productId: prod.id, variant });
 
       // Handle subscription creation if selected
       if (line.subscribeDays) {
-        db.subscriptions.unshift({
+        const sub = {
           id: `sub-${Date.now()}`,
           customerId: customer.id,
           customerName: customer.name,
@@ -1639,10 +2577,12 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
           frequencyDays: line.subscribeDays,
           discountPercent: 5,
           nextRunAt: new Date(Date.now() + line.subscribeDays * 86400000).toISOString().slice(0, 10),
-          status: 'active',
+          status: 'active' as const,
           addressId: address.id || 'addr-new',
           skipNext: false,
-        });
+        };
+        db.subscriptions.unshift(sub);
+        createdSubscriptions.push(sub);
       }
 
       const firstBatch = fefo.allocations[0];
@@ -1687,8 +2627,6 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     }
 
     const nowIso = new Date().toISOString();
-    const insideMaduraiOrder = isMaduraiPincode(address.pincode, address.city);
-    const zoneMetaOrder = classifyDelhiveryZone(address.pincode, address.city);
     const newOrder: Order = {
       id: orderId,
       orderNumber,
@@ -1698,9 +2636,7 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       customerName: customer.name,
       customerEmail: customerEmail || customer.email || '',
       customerPhone: customer.phone,
-      address: { ...address, customerId: customer.id, id: address.id || `addr-${Date.now()}` },
-      isInsideMadurai: insideMaduraiOrder,
-      delhiveryZone: zoneMetaOrder.zoneLabel,
+      address: savedCheckoutAddress,
       status: 'confirmed',
       paymentStatus: 'none',
       paymentMethod: 'direct',
@@ -1710,60 +2646,139 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       walletUsedPaise: breakdown.walletUsedPaise,
       pointsUsed: breakdown.pointsUsed,
       pointsDiscountPaise: breakdown.pointsDiscountPaise,
-      shippingPaise: breakdown.shippingPaise,
+      shippingPaise: 0,
       codFeePaise: 0,
       taxableValuePaise: breakdown.taxableValuePaise,
       taxPaise: breakdown.taxPaise,
       roundOffPaise: breakdown.roundOffPaise,
       totalPaise: breakdown.totalPaise,
       couponCode: breakdown.appliedCouponCode,
-      source: 'website',
-      utmSource: utmSource || 'direct',
+      source: source === 'phone' || source === 'website' ? source : 'whatsapp',
+      utmSource: utmSource || 'whatsapp_direct',
       utmCampaign: utmCampaign || undefined,
       giftMessage: giftMessage || undefined,
-      notes: giftMessage ? `Gift note: ${giftMessage}` : '',
-      courierName: insideMaduraiOrder
-        ? 'Madurai Local Mill Delivery (FREE)'
-        : selectedCourierName || 'Delhivery Surface (Business Rate)',
+      notes: giftMessage ? `Customer note: ${giftMessage}` : '',
+      courierName: 'Direct Mill / WhatsApp',
       packingChecklist: { rightItems: false, leakProofSeal: false, packingPhotoUrl: '', invoiceInside: false },
       items: orderItems,
       events: [
-        { id: `ev-${Date.now()}-1`, type: 'placed', message: 'Order placed directly on storefront', actor: 'customer', actorName: customer.name, createdAt: nowIso },
-        { id: `ev-${Date.now()}-2`, type: 'confirmed', message: 'Order confirmed & queued for fresh packing', actor: 'system', actorName: 'Aura Mill', createdAt: nowIso },
+        { id: `ev-${Date.now()}-1`, type: 'placed', message: 'Direct WhatsApp order placed from storefront cart', actor: 'customer', actorName: customer.name, createdAt: nowIso },
+        { id: `ev-${Date.now()}-2`, type: 'confirmed', message: 'Order saved to Supabase & queued in Admin for fresh packing', actor: 'system', actorName: 'Aura Mill', createdAt: nowIso },
       ],
       placedAt: nowIso,
       updatedAt: nowIso,
     };
 
     db.orders.unshift(newOrder);
-    db.notifications.unshift({
+    clearCustomerCartRecord(customer.id, customer.uid);
+    const guestCartKey = buildGuestCartCustomerId(guestId);
+    if (guestCartKey) removeCustomerCartRecord(guestCartKey);
+    const createdNotification = {
       id: `not-${Date.now()}`,
-      group: 'Orders',
+      group: 'Orders' as const,
       title: `New Order ${orderNumber} (${formatINR(newOrder.totalPaise)})`,
       body: `${customer.name} · ${orderItems.map((i) => `${i.qty}x ${i.sizeLabel}`).join(', ')}`,
       link: '/admin/orders',
       read: false,
       whatsappEnabled: true,
       createdAt: nowIso,
+    };
+    db.notifications.unshift(createdNotification);
+
+    // Atomic PostgreSQL transaction + mandatory SELECT read-back verification before confirming to client
+    const txRes = await supabaseStorage.persistOrderTransactionDirect({
+      order: newOrder,
+      customer,
+      address: savedCheckoutAddress,
+      updatedBatches: Array.from(mutatedBatchesMap.values()),
+      updatedVariants: Array.from(mutatedVariantsMap.values()),
+      stockMovements: createdMovements,
+      reservation: resv || null,
+      subscriptions: createdSubscriptions,
+      notification: createdNotification,
+      clearCartCustomerIds: [customer.id, guestCartKey].filter(Boolean),
     });
 
-    await persistDbNow();
+    if (!txRes.ok || !txRes.verifiedInSupabase) {
+      console.error('[Checkout/Confirm] Atomic Supabase PostgreSQL persist failed:', txRes.error);
+      // Roll back in-memory state from Supabase so RAM never diverges from PostgreSQL
+      const rollbackState = await supabaseStorage.reloadFromSupabase().catch(() => null);
+      if (rollbackState) db = rollbackState;
+      res.status(503).json({
+        code: 'PERSIST_FAILED',
+        message: txRes.error || 'Could not persist and verify your order in Supabase PostgreSQL. Please retry.',
+      });
+      return;
+    }
+
+    // Mirror to local SQL cache & persist updated coupon counts if any
+    if (sqlDb) {
+      try {
+        saveAuraDatabaseToSql(sqlDb, db as PersistedAuraDatabase);
+      } catch (e) {
+        console.error('SQL mirror error after order TX:', e);
+      }
+    }
+    if (breakdown.appliedCouponCode) {
+      supabaseStorage.queueSave(db as PersistedAuraDatabase);
+    }
+    lastSupabaseReloadMs = Date.now();
+
+    // Ensure customer has an active Supabase session cookie/token so refreshes always retain their account & orders
+    let sessionToken: string | undefined;
+    if (!resolvedSession || resolvedSession.customer.id !== customer.id) {
+      try {
+        sessionToken = await issueCustomerSession(req, res, customer, guestId);
+      } catch (err) {
+        console.error('[Checkout/Confirm] Session creation warning:', err);
+      }
+    }
+
     emitRealtime('order.created', 'admin', newOrder);
     emitRealtime('stock.changed', 'public', { reason: 'order_confirmed', orderNumber });
-    emitRealtime('notification.new', 'admin', db.notifications[0]);
+    emitRealtime('notification.new', 'admin', createdNotification);
 
-    const body = { ok: true, order: newOrder, earnedPoints, customer };
+    const customerAddresses = db.addresses.filter((a) => a.customerId === customer.id);
+    const reqProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    const reqHost = String(req.headers['x-forwarded-host'] || req.get('host') || '').split(',')[0].trim();
+    const requestOrigin = reqHost ? `${reqProto}://${reqHost}` : '';
+
+    const waTemplate = buildWhatsappOrderTemplateFromOrder(newOrder, {
+      origin: requestOrigin,
+      settings: db.settings,
+      deliverySlot,
+      packagingStyle,
+    });
+
+    const body = {
+      ok: true,
+      verifiedInSupabase: true,
+      order: newOrder,
+      invoiceUrl: waTemplate.invoiceUrl,
+      trackUrl: waTemplate.trackUrl,
+      whatsappMessage: waTemplate.message,
+      whatsappUrl: waTemplate.whatsappUrl,
+      earnedPoints,
+      customer: sanitizeCustomerForClient(customer),
+      addresses: customerAddresses,
+      ...(sessionToken ? { sessionToken } : {}),
+    };
     if (idempKey) idempotencyStore.set(idempKey, { status: 200, body, createdAt: Date.now() });
     res.json(body);
   });
 
-  // Track order (requires orderNumber + phone or customerId)
-  app.get('/api/v1/orders/:number/track', (req, res) => {
+  // Track order (queries Supabase PostgreSQL directly so refreshes on any device/instance always succeed)
+  app.get('/api/v1/orders/:number/track', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     const orderNum = req.params.number.trim().toUpperCase();
     const phone = String(req.query.phone || '').trim();
-    const order = db.orders.find((o) => o.orderNumber.toUpperCase() === orderNum);
+    let order = await supabaseStorage.getOrderDirectByNumberOrId(orderNum);
     if (!order) {
-      res.status(404).json({ code: 'NOT_FOUND', message: `Order ${orderNum} not found.` });
+      await refreshFromSupabaseIfNeeded(true);
+      order = db.orders.find((o) => o.orderNumber.toUpperCase() === orderNum) || null;
+    }
+    if (!order) {
+      res.status(404).json({ code: 'NOT_FOUND', message: `Order ${orderNum} not found in Supabase.` });
       return;
     }
     if (phone) {
@@ -1773,49 +2788,128 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
         return;
       }
     }
-    res.json({ order });
+    res.json({ ok: true, verifiedInSupabase: true, order });
   });
 
-  // Printable GST Invoice
-  app.get('/api/v1/orders/:id/invoice', (req, res) => {
-    const order = db.orders.find((o) => o.id === req.params.id || o.orderNumber === req.params.id);
+  // Printable Colorful Madurai Heritage GST Invoice (queries Supabase directly for cross-instance reliability)
+  app.get('/api/v1/orders/:id/invoice', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    let order = await supabaseStorage.getOrderDirectByNumberOrId(req.params.id);
+    if (!order) {
+      await refreshFromSupabaseIfNeeded(true);
+      order = db.orders.find((o) => o.id === req.params.id || o.orderNumber === req.params.id) || null;
+    }
     if (!order) {
       res.status(404).send('Invoice not found');
       return;
     }
+
+    const reqProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    const reqHost = String(req.headers['x-forwarded-host'] || req.get('host') || '').split(',')[0].trim();
+    const requestOrigin = reqHost ? `${reqProto}://${reqHost}` : '';
+    const waTemplate = buildWhatsappOrderTemplateFromOrder(order, {
+      origin: requestOrigin,
+      settings: db.settings,
+    });
+
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.send(`<!doctype html><html><head><title>Tax Invoice ${order.invoiceNumber}</title>
-      <style>body{font-family:system-ui,sans-serif;max-width:780px;margin:32px auto;padding:24px;color:#1D1B16}
-      .hdr{display:flex;justify-content:space-between;border-bottom:2px solid #1F4D36;padding-bottom:16px}
-      table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:10px;text-align:left}
-      th{background:#FFF6DE}</style></head>
-      <body>
-        <div class="hdr">
-          <div><h2>${db.settings.businessName}</h2><p>${db.settings.address}</p><p>GSTIN: ${db.settings.gstin} · FSSAI: ${db.settings.fssaiNumber}</p></div>
-          <div style="text-align:right"><h3>TAX INVOICE</h3><p><strong>${order.invoiceNumber}</strong></p><p>Order: ${order.orderNumber}</p><p>Date: ${new Date(order.placedAt).toLocaleDateString('en-IN')}</p></div>
-        </div>
-        <p style="margin-top:16px"><strong>Billed & Shipped To:</strong> ${order.customerName} (${order.customerPhone})<br/>
-        ${order.address.line1}, ${order.address.city}, ${order.address.state} - ${order.address.pincode}</p>
-        <table>
-          <thead><tr><th>Item</th><th>HSN</th><th>Batch</th><th>Qty</th><th>Rate</th><th>GST %</th><th>Amount</th></tr></thead>
-          <tbody>
-            ${order.items.map((i) => `<tr><td>${i.nameEn} (${i.sizeLabel})</td><td>${i.hsnCode}</td><td>${i.batchNumber}</td><td>${i.qty}</td><td>${formatINR(i.unitPricePaise)}</td><td>${i.gstPercent}%</td><td>${formatINR(i.unitPricePaise * i.qty)}</td></tr>`).join('')}
-          </tbody>
-        </table>
-        <div style="margin-top:20px;text-align:right">
-          <p>Subtotal: ${formatINR(order.subtotalPaise)}</p>
-          ${order.couponDiscountPaise > 0 ? `<p>Discount: -${formatINR(order.couponDiscountPaise)}</p>` : ''}
-          <p>Shipping: ${order.shippingPaise === 0 ? 'FREE' : formatINR(order.shippingPaise)}</p>
-          <p>Taxable Value: ${formatINR(order.taxableValuePaise)} | GST Included: ${formatINR(order.taxPaise)}</p>
-          <h2>Total: ${formatINR(order.totalPaise)}</h2>
-        </div>
-        <p style="margin-top:24px;font-size:12px;color:#555">System-generated GST invoice · ${db.settings.legalName}</p>
-        <button onclick="window.print()">Print / Save PDF</button>
-      </body></html>`);
+    res.send(
+      renderMaduraiHeritageInvoiceHtml({
+        order,
+        settings: db.settings,
+        invoiceUrl: waTemplate.invoiceUrl,
+        whatsappShareUrl: waTemplate.whatsappUrl,
+      })
+    );
+  });
+
+  // Zero-emoji structured WhatsApp Order Template generated live from Supabase order data
+  app.get('/api/v1/orders/:id/whatsapp-template', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const reqProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    const reqHost = String(req.headers['x-forwarded-host'] || req.get('host') || '').split(',')[0].trim();
+    const requestOrigin = reqHost ? `${reqProto}://${reqHost}` : '';
+    const styleParam: WhatsappMessageStyle = req.query.style === 'express' ? 'express' : 'heritage';
+
+    const result = await generateWhatsappTemplateFromSupabaseOrder({
+      orderNumberOrId: req.params.id,
+      storage: supabaseStorage,
+      origin: requestOrigin,
+      settings: db.settings,
+      style: styleParam,
+      fallbackOrders: db.orders,
+    });
+
+    if (!result.ok) {
+      res.status(result.code === 'INVALID_IDENTIFIER' ? 400 : 404).json({
+        ok: false,
+        code: result.code,
+        message: result.error,
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      source: result.source,
+      orderNumber: result.orderNumber,
+      invoiceNumber: result.invoiceNumber,
+      invoiceUrl: result.invoiceUrl,
+      trackUrl: result.trackUrl,
+      whatsappUrl: result.whatsappUrl,
+      message: result.message,
+    });
+  });
+
+  // Artistic zero-emoji luxury text-based GST invoice formatted for WhatsApp (live Supabase order)
+  app.get('/api/v1/orders/:id/text-invoice', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const identifier = String(req.params.id || '').trim();
+    if (!identifier) {
+      res.status(400).json({ ok: false, code: 'INVALID_IDENTIFIER', message: 'Order ID or order number is required' });
+      return;
+    }
+
+    let source: 'supabase' | 'memory_fallback' = 'supabase';
+    let order = await supabaseStorage.getOrderDirectByNumberOrId(identifier);
+    if (!order) {
+      await refreshFromSupabaseIfNeeded(true);
+      order = db.orders.find((o) => o.id === identifier || o.orderNumber === identifier) || null;
+      source = 'memory_fallback';
+    }
+    if (!order) {
+      res.status(404).json({ ok: false, code: 'NOT_FOUND', message: `Order "${identifier}" not found` });
+      return;
+    }
+
+    const reqProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    const reqHost = String(req.headers['x-forwarded-host'] || req.get('host') || '').split(',')[0].trim();
+    const requestOrigin = reqHost ? `${reqProto}://${reqHost}` : '';
+    const includeLinks = req.query.links !== 'false';
+
+    const result = generateLuxuryTextInvoice(order, {
+      origin: requestOrigin,
+      settings: db.settings,
+      includeLinks,
+    });
+
+    if (req.query.format === 'text') {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.send(result.textInvoice);
+      return;
+    }
+
+    res.json({
+      ok: true,
+      source,
+      ...result,
+    });
   });
 
   // Customer cancel before packing
-  app.post('/api/v1/orders/:id/cancel', (req, res) => {
+  app.post('/api/v1/orders/:id/cancel', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
     const order = db.orders.find((o) => o.id === req.params.id || o.orderNumber === req.params.id);
     if (!order) {
       res.status(404).json({ code: 'NOT_FOUND', message: 'Order not found' });
@@ -1857,51 +2951,118 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
         createdAt: order.updatedAt,
       });
     }
-    persistDb();
+    await persistDbNow();
     emitRealtime('order.status_changed', 'admin', order);
     emitRealtime('order.status_changed', `order:${order.orderNumber}`, order);
     emitRealtime('stock.changed', 'public', { reason: 'order_cancelled' });
     res.json({ ok: true, order });
   });
 
-  // Customer Account data
-  app.get('/api/v1/customers/:id/account', (req, res) => {
-    const customer = db.customers.find((c) => c.id === req.params.id);
+  // Customer Account data (always refreshes live Supabase DB & matches by id, uid, email, or phone)
+  app.get('/api/v1/customers/:id/account', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
+    const uid = String(req.query.uid || '').trim() || undefined;
+    const email = String(req.query.email || '').trim().toLowerCase() || undefined;
+    const phone = String(req.query.phone || '').trim() || undefined;
+
+    const customer = matchCustomerAccount(db.customers, {
+      customerId: req.params.id,
+      uid: uid || req.params.id,
+      email,
+      phone,
+    });
     if (!customer) {
-      res.json({ customer: null, orders: [], addresses: [], subscriptions: [], claims: [] });
+      res.json({ customer: null, orders: [], addresses: [], subscriptions: [], claims: [], cart: null });
       return;
     }
-    const orders = db.orders.filter((o) => o.customerId === customer.id || o.customerPhone === customer.phone);
+    const orders = filterOrdersForCustomer(db.orders, customer);
     const addresses = db.addresses.filter((a) => a.customerId === customer.id);
     const subscriptions = db.subscriptions.filter((s) => s.customerId === customer.id);
     const claims = db.claims.filter((c) => c.customerId === customer.id);
-    res.json({ customer, orders, addresses, subscriptions, claims });
+    const cart = getCustomerCartRecord(customer.id, customer.uid);
+    res.json({ customer, orders, addresses, subscriptions, claims, cart });
   });
 
-  app.post('/api/v1/customers/:id/addresses', (req, res) => {
-    const addr: Address = {
-      id: `addr-${Date.now()}`,
+  // Persistent per-account Cart (stored in Supabase customer_carts table)
+  app.get('/api/v1/customers/:id/cart', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
+    const uid = String(req.query.uid || '').trim() || undefined;
+    const customer = matchCustomerAccount(db.customers, {
       customerId: req.params.id,
-      name: req.body.name,
-      phone: req.body.phone,
-      line1: req.body.line1,
+      uid: uid || req.params.id,
+    });
+    const cart = getCustomerCartRecord(customer?.id || req.params.id, customer?.uid || uid);
+    res.json({
+      ok: true,
+      cart: cart || {
+        customerId: customer?.id || req.params.id,
+        uid: customer?.uid || uid,
+        lines: [],
+        updatedAt: new Date().toISOString(),
+      },
+    });
+  });
+
+  app.put('/api/v1/customers/:id/cart', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      await ensureSupabaseHydrated();
+      const { lines = [], uid, appliedCoupon } = req.body as {
+        lines?: CartLineInput[];
+        uid?: string;
+        appliedCoupon?: string;
+      };
+      const customer = matchCustomerAccount(db.customers, {
+        customerId: req.params.id,
+        uid: uid || req.params.id,
+      });
+      const targetCustomerId = customer?.id || req.params.id;
+      const targetUid = customer?.uid || (uid ? String(uid).trim() : undefined);
+      const cart = saveCustomerCartRecord(targetCustomerId, targetUid, lines, appliedCoupon);
+      if (sqlDb) {
+        try {
+          saveAuraDatabaseToSql(sqlDb, db as PersistedAuraDatabase);
+        } catch (e) {
+          console.error('SQL cart mirror error:', e);
+        }
+      }
+      const saveRes = await supabaseStorage.upsertCustomerCartDirect(cart);
+      if (!saveRes.ok && supabaseStorage.config.mode !== 'sqlite_fallback') {
+        res.status(500).json({ ok: false, code: 'CART_SAVE_ERROR', message: saveRes.error || 'Failed to persist cart to Supabase.' });
+        return;
+      }
+      res.json({ ok: true, cart });
+    } catch (err) {
+      console.error('[Customer Cart] PUT error:', err);
+      res.status(500).json({ ok: false, code: 'CART_SAVE_ERROR', message: 'Unable to save customer cart to Supabase.' });
+    }
+  });
+
+  app.post('/api/v1/customers/:id/addresses', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
+    const { addresses: nextAddresses, savedAddress } = upsertCustomerAddress(db.addresses, req.params.id, {
+      name: req.body.name || 'Customer',
+      phone: req.body.phone || '',
+      line1: req.body.line1 || '',
       line2: req.body.line2 || '',
       landmark: req.body.landmark || '',
-      city: req.body.city,
+      city: req.body.city || 'Madurai',
       state: req.body.state || 'Tamil Nadu',
-      pincode: req.body.pincode,
+      pincode: req.body.pincode || '625001',
       isDefault: Boolean(req.body.isDefault),
-    };
-    if (addr.isDefault) {
-      db.addresses.filter((a) => a.customerId === req.params.id).forEach((a) => (a.isDefault = false));
-    }
-    db.addresses.unshift(addr);
-    persistDb();
-    res.json({ ok: true, address: addr });
+    });
+    db.addresses = nextAddresses;
+    await persistDbNow();
+    res.json({ ok: true, address: savedAddress });
   });
 
-  app.post('/api/v1/customers/:id/redeem', (req, res) => {
-    const customer = db.customers.find((c) => c.id === req.params.id);
+  app.post('/api/v1/customers/:id/redeem', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
+    const customer = matchCustomerAccount(db.customers, { customerId: req.params.id });
     if (!customer) {
       res.status(404).json({ code: 'NOT_FOUND', message: 'Customer not found' });
       return;
@@ -1913,7 +3074,7 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     }
     customer.auraPoints -= points;
     customer.walletPaise += points * db.settings.pointValuePaise;
-    persistDb();
+    await persistDbNow();
     res.json({ ok: true, customer });
   });
 
@@ -1931,48 +3092,11 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     res.json({ ok: true, subscription: sub });
   });
 
-  app.post('/api/v1/orders/:id/claims', (req, res) => {
-    const order = db.orders.find((o) => o.id === req.params.id || o.orderNumber === req.params.id);
-    if (!order) {
-      res.status(404).json({ code: 'NOT_FOUND', message: 'Order not found' });
-      return;
-    }
-    const claim = {
-      id: `clm-${Date.now()}`,
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      customerId: order.customerId,
-      customerName: order.customerName,
-      customerPhone: order.customerPhone,
-      type: req.body.type || 'leak',
-      description: req.body.description || 'Leakage or bottle damage reported',
-      photos: req.body.photos?.length ? req.body.photos : [IMAGES.groundnut],
-      batchNumber: order.items[0]?.batchNumber,
-      status: 'open' as const,
-      courierClaimStatus: 'raised' as const,
-      createdAt: new Date().toISOString(),
-    };
-    db.claims.unshift(claim);
-    db.notifications.unshift({
-      id: `not-${Date.now()}`,
-      group: 'Customers',
-      title: `New Claim on ${order.orderNumber}`,
-      body: claim.description,
-      link: '/admin/claims',
-      read: false,
-      whatsappEnabled: true,
-      createdAt: claim.createdAt,
-    });
-    persistDb();
-    emitRealtime('claim.new', 'admin', claim);
-    emitRealtime('notification.new', 'admin', db.notifications[0]);
-    res.json({ ok: true, claim });
-  });
-
   // ==================== ADMIN API (SERVER-SIDE RBAC) ====================
 
   app.get('/api/v1/admin/bootstrap', async (req, res) => {
-    const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
+    res.setHeader('Cache-Control', 'no-store');
+    const forceFresh = req.query.fresh !== '0' && req.query.fresh !== 'false';
     await refreshFromSupabaseIfNeeded(forceFresh);
     const staff = getStaffFromReq(req);
     const toIstDateKey = (iso: string) => {
@@ -2076,7 +3200,9 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
   });
 
   // Paginated Customers CRM (1,000+ rows server-side)
-  app.get('/api/v1/admin/customers', requireRole('customers'), (req, res) => {
+  app.get('/api/v1/admin/customers', requireRole('customers'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
     const search = String(req.query.q || '').toLowerCase();
     const segment = String(req.query.segment || 'all');
     const page = Math.max(1, Number(req.query.page || 1));
@@ -2144,7 +3270,7 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
 
   // Admin: Dedicated Orders Query & Live Supabase Diagnostics API
   app.get('/api/v1/admin/orders', requireRole('orders'), async (req, res) => {
-    const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
+    const forceFresh = req.query.fresh !== '0' && req.query.fresh !== 'false';
     await refreshFromSupabaseIfNeeded(forceFresh);
     const staff = getStaffFromReq(req);
     const statusFilter = String(req.query.status || 'all').trim();
@@ -2230,7 +3356,9 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
   });
 
   // Admin: Order status transition & packing checklist
-  app.patch('/api/v1/admin/orders/:id/status', requireRole('orders'), (req, res) => {
+  app.patch('/api/v1/admin/orders/:id/status', requireRole('orders'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
     const staff = getStaffFromReq(req);
     const order = db.orders.find((o) => o.id === req.params.id);
     if (!order) {
@@ -2270,14 +3398,16 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     }
 
     writeAudit(staff, 'ORDER_STATUS', 'Order', order.orderNumber, prevStatus, nextStatus, req);
-    persistDb();
+    await persistDbNow();
     emitRealtime('order.status_changed', 'admin', order);
     emitRealtime('order.status_changed', `order:${order.orderNumber}`, order);
     res.json({ ok: true, order });
   });
 
   // Admin: Bulk Order Status Transition
-  app.patch('/api/v1/admin/orders/bulk-status', requireRole('orders'), (req, res) => {
+  app.patch('/api/v1/admin/orders/bulk-status', requireRole('orders'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
     const staff = getStaffFromReq(req);
     const { orderIds = [], status: nextStatus } = req.body as { orderIds?: string[]; status?: OrderStatus };
     if (!Array.isArray(orderIds) || orderIds.length === 0 || !nextStatus) {
@@ -2313,13 +3443,15 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       writeAudit(staff, 'BULK_ORDER_STATUS', 'Order', order.orderNumber, prevStatus, nextStatus, req);
       updatedCount += 1;
     }
-    persistDb();
+    await persistDbNow();
     emitRealtime('order.status_changed', 'admin', { bulk: true, updatedCount });
     res.json({ ok: true, updatedCount });
   });
 
   // Admin: Manual Order Entry (Phone / WhatsApp)
   app.post('/api/v1/admin/orders/manual', requireRole('orders'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    await refreshFromSupabaseIfNeeded(true);
     const staff = getStaffFromReq(req);
     const {
       customerName,
@@ -2387,6 +3519,7 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       coupons: db.siteConfig.coupons,
       pointValuePaise: db.settings.pointValuePaise,
       shippingRule: db.shippingRule,
+      selectedShippingPaise: 0,
       pincode: addr.pincode,
       city: addr.city,
       isCod: false,
@@ -2394,7 +3527,11 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       roundOffTotal: db.settings.roundOffTotal,
     });
 
-    const orderSeq = 1046 + db.orders.length;
+    const maxManualOrderSeq = db.orders.reduce((max, o) => {
+      const m = String(o.orderNumber || '').match(/(\d+)$/);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 1045);
+    const orderSeq = maxManualOrderSeq + 1;
     const orderNumber = `AURA-2026-${orderSeq}`;
     const orderItems: OrderItem[] = [];
     for (const line of items as CartLineInput[]) {
@@ -2446,8 +3583,6 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     }
 
     const nowIso = new Date().toISOString();
-    const insideMaduraiManual = isMaduraiPincode(addr.pincode, addr.city);
-    const zoneMetaManual = classifyDelhiveryZone(addr.pincode, addr.city);
     const order: Order = {
       id: `ord-${Date.now()}`,
       orderNumber,
@@ -2458,8 +3593,6 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       customerEmail: customer.email || '',
       customerPhone: normalized,
       address: addr,
-      isInsideMadurai: insideMaduraiManual,
-      delhiveryZone: zoneMetaManual.zoneLabel,
       status: 'confirmed',
       paymentStatus: 'none',
       paymentMethod: 'direct',
@@ -2469,16 +3602,14 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       walletUsedPaise: 0,
       pointsUsed: 0,
       pointsDiscountPaise: 0,
-      shippingPaise: breakdown.shippingPaise,
+      shippingPaise: 0,
       codFeePaise: 0,
       taxableValuePaise: breakdown.taxableValuePaise,
       taxPaise: breakdown.taxPaise,
       roundOffPaise: breakdown.roundOffPaise,
       totalPaise: breakdown.totalPaise,
       source,
-      courierName: insideMaduraiManual
-        ? 'Madurai Local Mill Delivery (FREE)'
-        : 'Delhivery Surface (Business Rate)',
+      courierName: 'Direct Mill / WhatsApp',
       notes: notes ? String(notes).trim() : `Manual ${source} order created by ${staff.name}`,
       packingChecklist: { rightItems: false, leakProofSeal: false, packingPhotoUrl: '', invoiceInside: false },
       items: orderItems,
@@ -2499,619 +3630,6 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     emitRealtime('order.created', 'admin', order);
     emitRealtime('stock.changed', 'public', { reason: 'manual_order' });
     res.json({ ok: true, order });
-  });
-
-  // Admin: Shipping Hub — Create Shipment (One-click or 3-step, manifests via Delhivery One CMU when configured)
-  app.post('/api/v1/admin/shipping/create', requireRole('shipping'), async (req, res) => {
-    const staff = getStaffFromReq(req);
-    const { orderId, courierCode, weightGrams, boxSize, shippingMode = 'Surface', waybill: preferredWaybill } = req.body as {
-      orderId: string;
-      courierCode?: string;
-      weightGrams?: number;
-      boxSize?: string;
-      shippingMode?: DelhiveryShippingMode;
-      waybill?: string;
-    };
-    const order = db.orders.find((o) => o.id === orderId);
-    if (!order) {
-      res.status(404).json({ code: 'NOT_FOUND', message: 'Order not found' });
-      return;
-    }
-    const partner = db.courierPartners.find((c) => c.code === courierCode) || db.courierPartners[0];
-    const safeWeight = Number(weightGrams || 1060);
-    const delhiveryQuote = calculateDelhiveryQuote({
-      pincode: order.address.pincode,
-      city: order.address.city,
-      weightGrams: safeWeight,
-      subtotalPaise: order.totalPaise,
-      isCod: false,
-    });
-    const computedShippingCost = delhiveryQuote.isInsideMadurai
-      ? 0
-      : partner.code === 'delhivery'
-        ? shippingMode === 'Express'
-          ? delhiveryQuote.expressTotalPaise
-          : delhiveryQuote.surfaceTotalPaise
-        : partner.code === 'dtdc'
-          ? delhiveryQuote.expressTotalPaise
-          : partner.baseRatePaise;
-
-    let awb = String(preferredWaybill || '').trim();
-    let delhiveryManifestInfo: { source: string; uploadWbn?: string; remarks?: string } | null = null;
-
-    if (!delhiveryQuote.isInsideMadurai && partner.code === 'delhivery') {
-      try {
-        const manifestRes = await createDelhiveryShipment({
-          order,
-          settings: db.settings,
-          weightGrams: safeWeight,
-          boxSize: boxSize || '12x12x28 cm',
-          shippingMode,
-          waybill: awb || undefined,
-        });
-        delhiveryManifestInfo = {
-          source: manifestRes.source,
-          uploadWbn: manifestRes.uploadWbn,
-          remarks: manifestRes.remarks,
-        };
-        if (manifestRes.source === 'delhivery_live') {
-          if (!manifestRes.ok || !manifestRes.waybill) {
-            res.status(400).json({
-              code: 'DELHIVERY_MANIFEST_FAILED',
-              message: manifestRes.remarks || 'Delhivery One rejected shipment manifestation.',
-              raw: manifestRes.raw,
-            });
-            return;
-          }
-          awb = manifestRes.waybill;
-        }
-      } catch (err) {
-        res.status(502).json({
-          code: 'DELHIVERY_API_ERROR',
-          message: err instanceof Error ? err.message : 'Failed to connect to Delhivery One CMU API.',
-        });
-        return;
-      }
-    }
-
-    if (!awb) {
-      awb = `${partner.code.slice(0, 2).toUpperCase()}${Math.floor(10000000 + Math.random() * 89999999)}`;
-    }
-    const nowIso = new Date().toISOString();
-
-    const shipment = {
-      id: `ship-${Date.now()}`,
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      customerName: order.customerName,
-      customerPhone: order.customerPhone,
-      pincode: order.address.pincode,
-      courierCode: delhiveryQuote.isInsideMadurai ? 'local' : partner.code,
-      courierName: delhiveryQuote.isInsideMadurai
-        ? 'Madurai Local Mill Delivery (FREE)'
-        : partner.code === 'delhivery'
-          ? `Delhivery ${shippingMode} (One B2C)`
-          : partner.name,
-      awb,
-      labelUrl:
-        !delhiveryQuote.isInsideMadurai && partner.code === 'delhivery'
-          ? `/api/v1/admin/shipping/delhivery/packing-slip/${encodeURIComponent(awb)}`
-          : `/api/v1/orders/${order.id}/invoice`,
-      status: 'pickup_scheduled' as const,
-      weightGrams: safeWeight,
-      boxSize: boxSize || '12x12x28 cm',
-      shippingCostPaise: computedShippingCost,
-      codAmountPaise: 0,
-      attemptCount: 0,
-      pickupDate: nowIso,
-      lastUpdateAt: nowIso,
-      daysInTransit: 0,
-    };
-    db.shipments.unshift(shipment);
-    order.status = 'shipped';
-    order.courierName = shipment.courierName;
-    order.awbNumber = awb;
-    order.trackingUrl = partner.code === 'delhivery'
-      ? `https://www.delhivery.com/track/package/${awb}`
-      : `https://${partner.code}.track.in/${awb}`;
-    order.updatedAt = nowIso;
-    order.events.push({
-      id: `ev-${Date.now()}`,
-      type: 'shipped',
-      message: `Shipment created via ${shipment.courierName} (AWB: ${awb})${delhiveryManifestInfo?.source === 'delhivery_live' ? ' · Manifested on Delhivery One' : ''}`,
-      actor: 'staff',
-      actorName: staff.name,
-      createdAt: nowIso,
-    });
-    writeAudit(staff, 'CREATE_SHIPMENT', 'Shipment', awb, 'packed', `shipped (${shipment.courierName})`, req);
-    persistDb();
-    emitRealtime('shipment.updated', 'admin', shipment);
-    emitRealtime('order.status_changed', `order:${order.orderNumber}`, order);
-    res.json({ ok: true, shipment, order, delhivery: delhiveryManifestInfo });
-  });
-
-  app.post('/api/v1/admin/shipping/couriers/:id/toggle', requireRole('shipping'), (req, res) => {
-    const partner = db.courierPartners.find((c) => c.id === req.params.id);
-    if (!partner) {
-      res.status(404).json({ code: 'NOT_FOUND', message: 'Courier not found' });
-      return;
-    }
-    partner.isActive = !partner.isActive;
-    persistDb();
-    res.json({ ok: true, courierPartners: db.courierPartners });
-  });
-
-  app.post('/api/v1/admin/shipping/shipments/:id/action', requireRole('shipping'), (req, res) => {
-    const staff = getStaffFromReq(req);
-    const ship = db.shipments.find((s) => s.id === req.params.id);
-    if (!ship) {
-      res.status(404).json({ code: 'NOT_FOUND', message: 'Shipment not found' });
-      return;
-    }
-    const action = req.body.action as 'reattempt' | 'rto_received' | 'deliver';
-    const order = db.orders.find((o) => o.id === ship.orderId);
-    const nowIso = new Date().toISOString();
-
-    if (action === 'reattempt') {
-      ship.status = 'out_for_delivery';
-      ship.attemptCount += 1;
-      if (order) {
-        order.status = 'out_for_delivery';
-        order.events.push({ id: `ev-${Date.now()}`, type: 'out_for_delivery', message: 'Re-attempt scheduled with courier', actor: 'staff', actorName: staff.name, createdAt: nowIso });
-      }
-    } else if (action === 'rto_received') {
-      ship.status = 'rto_received';
-      if (!ship.rtoRestored && order) {
-        ship.rtoRestored = true;
-        order.status = 'rto_received';
-        for (const item of order.items) {
-          const b = db.batches.find((bt) => bt.id === item.batchId);
-          if (b) {
-            b.qtyAvailable += item.qty;
-            b.status = 'active';
-          }
-          syncVariantStockFromBatches(item.variantId);
-        }
-        order.events.push({ id: `ev-${Date.now()}`, type: 'rto_received', message: 'RTO parcel inspected & stock restored', actor: 'staff', actorName: staff.name, createdAt: nowIso });
-        emitRealtime('stock.changed', 'public', { reason: 'rto_restored' });
-      }
-    } else if (action === 'deliver') {
-      ship.status = 'delivered';
-      if (order) {
-        order.status = 'delivered';
-        order.events.push({ id: `ev-${Date.now()}`, type: 'delivered', message: 'Delivered to customer', actor: 'courier', actorName: ship.courierName, createdAt: nowIso });
-      }
-    }
-    ship.lastUpdateAt = nowIso;
-    persistDb();
-    emitRealtime('shipment.updated', 'admin', ship);
-    if (order) emitRealtime('order.status_changed', `order:${order.orderNumber}`, order);
-    res.json({ ok: true, shipment: ship, order });
-  });
-
-  app.put('/api/v1/admin/shipping/rules', requireRole('shipping'), (req, res) => {
-    const staff = getStaffFromReq(req);
-    const body = req.body as Partial<typeof db.shippingRule>;
-    db.shippingRule = {
-      ...db.shippingRule,
-      freeAbovePaise: Number(body.freeAbovePaise ?? db.shippingRule.freeAbovePaise),
-      flatLocalPaise: Number(body.flatLocalPaise ?? db.shippingRule.flatLocalPaise),
-      flatNationalPaise: Number(body.flatNationalPaise ?? db.shippingRule.flatNationalPaise),
-      codEnabled: typeof body.codEnabled === 'boolean' ? body.codEnabled : db.shippingRule.codEnabled,
-      codFeePaise: Number(body.codFeePaise ?? db.shippingRule.codFeePaise),
-      codMaxOrderPaise: Number(body.codMaxOrderPaise ?? db.shippingRule.codMaxOrderPaise),
-      codAllowedPincodePrefixes: Array.isArray(body.codAllowedPincodePrefixes)
-        ? body.codAllowedPincodePrefixes
-        : db.shippingRule.codAllowedPincodePrefixes,
-      blockedPincodes: Array.isArray(body.blockedPincodes)
-        ? body.blockedPincodes
-        : db.shippingRule.blockedPincodes,
-      selectionStrategy: body.selectionStrategy || db.shippingRule.selectionStrategy,
-    };
-    writeAudit(staff, 'UPDATE_SHIPPING_RULES', 'ShippingRule', 'global', '-', `Free>${formatINR(db.shippingRule.freeAbovePaise)}`, req);
-    persistDb();
-    res.json({ ok: true, shippingRule: db.shippingRule });
-  });
-
-  app.post('/api/v1/admin/shipping/test-rates', requireRole('shipping'), async (req, res) => {
-    const { pincode = '600001', weightGrams = 1000, subtotalPaise = 50000, isCod = false } = req.body as {
-      pincode?: string;
-      weightGrams?: number;
-      subtotalPaise?: number;
-      isCod?: boolean;
-    };
-    const cleanPin = String(pincode).trim();
-    const safeWeight = Number(weightGrams || 1000);
-    const result = calculateCourierRates({
-      partners: db.courierPartners,
-      rule: db.shippingRule,
-      pincode: cleanPin,
-      weightGrams: safeWeight,
-      subtotalAfterDiscountsPaise: Number(subtotalPaise || 0),
-      isCod: Boolean(isCod),
-    });
-
-    let liveKinkoSurface = null;
-    let liveKinkoExpress = null;
-    let liveTat = null;
-    if (!isMaduraiPincode(cleanPin) && getDelhiveryConfig().isConfigured) {
-      [liveKinkoSurface, liveKinkoExpress, liveTat] = await Promise.all([
-        fetchDelhiveryShippingCharges({ destinationPin: cleanPin, weightGrams: safeWeight, mode: 'Surface' }).catch(() => null),
-        fetchDelhiveryShippingCharges({ destinationPin: cleanPin, weightGrams: safeWeight, mode: 'Express' }).catch(() => null),
-        fetchDelhiveryExpectedTat({ destinationPin: cleanPin, mode: 'Surface' }).catch(() => null),
-      ]);
-    }
-    res.json({ ok: true, ...result, liveKinkoSurface, liveKinkoExpress, liveTat });
-  });
-
-  // ==================== ADMIN: DELHIVERY ONE B2C API SUITE ====================
-
-  app.get('/api/v1/admin/shipping/delhivery/config', requireRole('shipping'), (_req, res) => {
-    const cfg = getDelhiveryConfig();
-    res.json({
-      ok: true,
-      env: cfg.env,
-      baseUrl: cfg.baseUrl,
-      clientName: cfg.clientName,
-      warehouseName: cfg.warehouseName,
-      isConfigured: cfg.isConfigured,
-      originPincode: DELHIVERY_ORIGIN.pincode,
-      webhookPath: '/api/v1/webhooks/delhivery',
-      endpoints: [
-        { name: 'Pincode Serviceability', method: 'GET', path: '/c/api/pin-codes/json/' },
-        { name: 'Expected TAT', method: 'GET', path: '/api/dc/expected_tat' },
-        { name: 'Shipping Cost (Kinko)', method: 'GET', path: '/api/kinko/v1/invoice/charges/.json' },
-        { name: 'Fetch Waybills (AWB)', method: 'GET', path: '/waybill/api/bulk/json/' },
-        { name: 'Shipment Manifest (CMU)', method: 'POST', path: '/api/cmu/create.json' },
-        { name: 'Packing Slip / Label', method: 'GET', path: '/api/p/packing_slip' },
-        { name: 'Pickup Request', method: 'POST', path: '/fm/request/new/' },
-        { name: 'Shipment Tracking', method: 'GET', path: '/api/v1/packages/json/' },
-        { name: 'Edit / Cancel Shipment', method: 'POST', path: '/api/p/edit' },
-        { name: 'NDR Re-Attempt / Update', method: 'POST', path: '/api/p/update' },
-        { name: 'Client Warehouse Sync', method: 'POST', path: '/api/backend/clientwarehouse/create/' },
-      ],
-    });
-  });
-
-  app.post('/api/v1/admin/shipping/delhivery/waybills', requireRole('shipping'), async (req, res) => {
-    const count = Number(req.body?.count || 5);
-    try {
-      const result = await fetchDelhiveryWaybills(count);
-      res.status(result.ok ? 200 : 400).json(result);
-    } catch (err) {
-      res.status(502).json({ ok: false, message: err instanceof Error ? err.message : 'Waybill fetch failed' });
-    }
-  });
-
-  app.post('/api/v1/admin/shipping/delhivery/pickup', requireRole('shipping'), async (req, res) => {
-    const staff = getStaffFromReq(req);
-    const { pickupLocation, pickupDate, pickupTime, expectedPackageCount } = req.body as {
-      pickupLocation?: string;
-      pickupDate?: string;
-      pickupTime?: string;
-      expectedPackageCount?: number;
-    };
-    const safeDate = pickupDate || new Date().toISOString().slice(0, 10);
-    const safeTime = pickupTime || '16:00:00';
-    const safeCount = Math.max(1, Number(expectedPackageCount || 1));
-    try {
-      const result = await createDelhiveryPickupRequest({
-        pickup_location: pickupLocation || getDelhiveryConfig().warehouseName,
-        pickup_date: safeDate,
-        pickup_time: safeTime,
-        expected_package_count: safeCount,
-      });
-      writeAudit(staff, 'DELHIVERY_PICKUP_REQUEST', 'Pickup', `${safeDate} ${safeTime}`, '-', result.message, req);
-      persistDb();
-      res.status(result.ok ? 200 : 400).json(result);
-    } catch (err) {
-      res.status(502).json({ ok: false, message: err instanceof Error ? err.message : 'Pickup request failed' });
-    }
-  });
-
-  app.post('/api/v1/admin/shipping/delhivery/warehouse', requireRole('shipping'), async (req, res) => {
-    const staff = getStaffFromReq(req);
-    const { mode = 'create', name, phone, email, address, city, pin } = req.body as {
-      mode?: 'create' | 'edit';
-      name?: string;
-      phone?: string;
-      email?: string;
-      address?: string;
-      city?: string;
-      pin?: string;
-    };
-    const payload = buildDelhiveryWarehousePayload(db.settings, { name, phone, email, address, city, pin });
-    try {
-      const result = await registerOrUpdateDelhiveryWarehouse(payload, mode === 'edit' ? 'edit' : 'create');
-      writeAudit(staff, 'DELHIVERY_WAREHOUSE_SYNC', 'Warehouse', payload.name, '-', result.message, req);
-      persistDb();
-      res.status(result.ok ? 200 : 400).json({ ...result, payload });
-    } catch (err) {
-      res.status(502).json({ ok: false, message: err instanceof Error ? err.message : 'Warehouse sync failed' });
-    }
-  });
-
-  app.post('/api/v1/admin/shipping/delhivery/track', requireRole('shipping'), async (req, res) => {
-    const waybills: string[] = Array.isArray(req.body?.waybills)
-      ? req.body.waybills
-      : req.body?.waybill
-        ? [String(req.body.waybill)]
-        : db.shipments.filter((s) => s.courierCode === 'delhivery' && s.status !== 'delivered').map((s) => s.awb);
-
-    try {
-      const tracked = await trackDelhiveryShipments(waybills);
-      if (tracked.ok && tracked.results.length > 0) {
-        const nowIso = new Date().toISOString();
-        for (const tr of tracked.results) {
-          const ship = db.shipments.find((s) => s.awb === tr.waybill);
-          const order = db.orders.find((o) => o.awbNumber === tr.waybill || (ship && o.id === ship.orderId));
-          if (ship) {
-            ship.status = tr.mappedShipmentStatus;
-            ship.lastUpdateAt = nowIso;
-          }
-          if (order && order.status !== tr.mappedOrderStatus) {
-            order.status = tr.mappedOrderStatus;
-            order.updatedAt = nowIso;
-            order.events.push({
-              id: `ev-${Date.now()}-${Math.floor(Math.random() * 999)}`,
-              type: tr.mappedOrderStatus,
-              message: `Delhivery Sync: ${tr.currentStatus}${tr.location ? ` (${tr.location})` : ''}`,
-              actor: 'courier',
-              actorName: 'Delhivery One API',
-              createdAt: nowIso,
-            });
-          }
-        }
-        persistDb();
-      }
-      res.status(tracked.ok ? 200 : 400).json(tracked);
-    } catch (err) {
-      res.status(502).json({ ok: false, message: err instanceof Error ? err.message : 'Tracking fetch failed' });
-    }
-  });
-
-  app.get('/api/v1/admin/shipping/delhivery/packing-slip/:awb', requireRole('shipping'), async (req, res) => {
-    const awb = String(req.params.awb || '').trim();
-    const format = String(req.query.format || 'html');
-    const ship = db.shipments.find((s) => s.awb === awb);
-    const order = db.orders.find((o) => o.awbNumber === awb || (ship && o.id === ship.orderId));
-
-    if (getDelhiveryConfig().isConfigured && format === 'json') {
-      try {
-        const slip = await fetchDelhiveryPackingSlip({ waybill: awb, pdf: true, pdfSize: '4R' });
-        res.json(slip);
-        return;
-      } catch (err) {
-        res.status(502).json({ ok: false, message: err instanceof Error ? err.message : 'Packing slip fetch failed' });
-        return;
-      }
-    }
-
-    if (!order && !ship) {
-      res.status(404).send('Shipment / AWB not found');
-      return;
-    }
-
-    const html = `<!doctype html><html><head><meta charset="utf-8"/><title>Delhivery Shipping Label — ${awb}</title>
-      <style>
-        body { font-family: system-ui, -apple-system, sans-serif; background: #f8f5ee; padding: 24px; color: #1d1b16; }
-        .label { width: 420px; margin: 0 auto; background: #fff; border: 2px solid #1d1b16; padding: 16px; }
-        .row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1d1b16; padding-bottom: 8px; margin-bottom: 10px; }
-        .awb { font-family: monospace; font-size: 20px; font-weight: 800; letter-spacing: 2px; text-align: center; padding: 10px; border: 1px dashed #1d1b16; margin: 10px 0; }
-        .sec { margin-bottom: 10px; font-size: 12px; line-height: 1.45; }
-        .title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #555; }
-        table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
-        th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: left; }
-        @media print { body { background: #fff; padding: 0; } .no-print { display: none; } }
-      </style></head><body>
-      <div class="label">
-        <div class="row">
-          <div><strong>DELHIVERY ONE B2C</strong><div style="font-size:11px">PREPAID · SURFACE</div></div>
-          <div style="text-align:right"><strong>${db.settings.businessName}</strong><div style="font-size:11px">PIN ${DELHIVERY_ORIGIN.pincode}</div></div>
-        </div>
-        <div class="awb">AWB: ${awb}</div>
-        <div class="sec">
-          <div class="title">Ship To (Consignee)</div>
-          <strong>${order?.address.name || ship?.customerName || ''}</strong><br/>
-          ${order ? [order.address.line1, order.address.line2, order.address.landmark].filter(Boolean).join(', ') : ''}<br/>
-          ${order ? `${order.address.city}, ${order.address.state} — <strong>${order.address.pincode}</strong>` : `PIN: ${ship?.pincode || ''}`}<br/>
-          Phone: ${order?.customerPhone || ship?.customerPhone || ''}
-        </div>
-        <div class="sec">
-          <div class="title">Order &amp; Parcel Details</div>
-          Order: <strong>${order?.orderNumber || ship?.orderNumber || ''}</strong> · Invoice: ${order?.invoiceNumber || '-'}<br/>
-          Weight: <strong>${ship?.weightGrams || 1060}g</strong> · Box: ${ship?.boxSize || '12x12x28 cm'} · GSTIN: ${db.settings.gstin}
-        </div>
-        ${
-          order
-            ? `<table><thead><tr><th>Item</th><th>HSN</th><th>Qty</th><th>Amount</th></tr></thead><tbody>${order.items
-                .map(
-                  (it) =>
-                    `<tr><td>${it.nameEn} (${it.sizeLabel})</td><td>${it.hsnCode}</td><td>${it.qty}</td><td>${formatINR(it.unitPricePaise * it.qty)}</td></tr>`
-                )
-                .join('')}</tbody></table>`
-            : ''
-        }
-        <div class="sec" style="margin-top:10px;border-top:1px solid #1d1b16;padding-top:8px;">
-          <div class="title">Return / Pickup Warehouse</div>
-          ${db.settings.businessName}, ${db.settings.address} · Tel: ${db.settings.supportPhone}
-        </div>
-      </div>
-      <div class="no-print" style="text-align:center;margin-top:14px;">
-        <button onclick="window.print()" style="padding:8px 16px;font-weight:700;cursor:pointer;">Print 4×6 Label</button>
-      </div>
-    </body></html>`;
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.send(html);
-  });
-
-  app.post('/api/v1/admin/shipping/delhivery/edit-cancel', requireRole('shipping'), async (req, res) => {
-    const staff = getStaffFromReq(req);
-    const { shipmentId, waybill, cancellation, name, phone, add, gm } = req.body as {
-      shipmentId?: string;
-      waybill?: string;
-      cancellation?: boolean;
-      name?: string;
-      phone?: string;
-      add?: string;
-      gm?: number;
-    };
-    const ship = db.shipments.find((s) => (shipmentId && s.id === shipmentId) || (waybill && s.awb === waybill));
-    const targetAwb = waybill || ship?.awb || '';
-    if (!targetAwb) {
-      res.status(400).json({ ok: false, message: 'Shipment ID or AWB is required.' });
-      return;
-    }
-
-    try {
-      const apiRes = await editOrCancelDelhiveryShipment({
-        waybill: targetAwb,
-        cancellation: Boolean(cancellation),
-        name,
-        phone,
-        add,
-        gm,
-      });
-      const order = db.orders.find((o) => o.awbNumber === targetAwb || (ship && o.id === ship.orderId));
-      const nowIso = new Date().toISOString();
-
-      if (cancellation) {
-        if (ship) {
-          ship.status = 'rto';
-          ship.failureReason = 'Cancelled prior to pickup';
-          ship.lastUpdateAt = nowIso;
-        }
-        if (order && order.status !== 'delivered') {
-          order.status = 'cancelled';
-          order.updatedAt = nowIso;
-          order.events.push({
-            id: `ev-${Date.now()}`,
-            type: 'cancelled',
-            message: `Delhivery shipment ${targetAwb} cancelled by ${staff.name}`,
-            actor: 'staff',
-            actorName: staff.name,
-            createdAt: nowIso,
-          });
-        }
-      } else if (order) {
-        if (name) order.address.name = name;
-        if (phone) order.address.phone = phone;
-        if (add) order.address.line1 = add;
-        order.updatedAt = nowIso;
-      }
-
-      writeAudit(
-        staff,
-        cancellation ? 'DELHIVERY_CANCEL_SHIPMENT' : 'DELHIVERY_EDIT_SHIPMENT',
-        'Shipment',
-        targetAwb,
-        '-',
-        apiRes.message,
-        req
-      );
-      persistDb();
-      if (ship) emitRealtime('shipment.updated', 'admin', ship);
-      if (order) emitRealtime('order.status_changed', `order:${order.orderNumber}`, order);
-      res.json({ ok: true, apiRes, shipment: ship, order });
-    } catch (err) {
-      res.status(502).json({ ok: false, message: err instanceof Error ? err.message : 'Delhivery edit/cancel failed' });
-    }
-  });
-
-  app.post('/api/v1/admin/shipping/delhivery/ndr', requireRole('shipping'), async (req, res) => {
-    const staff = getStaffFromReq(req);
-    const { shipmentId, waybill, act, deferredDate, name, phone, add } = req.body as {
-      shipmentId?: string;
-      waybill?: string;
-      act: DelhiveryNdrAction;
-      deferredDate?: string;
-      name?: string;
-      phone?: string;
-      add?: string;
-    };
-    const ship = db.shipments.find((s) => (shipmentId && s.id === shipmentId) || (waybill && s.awb === waybill));
-    const targetAwb = waybill || ship?.awb || '';
-    if (!targetAwb || !act) {
-      res.status(400).json({ ok: false, message: 'AWB and NDR action (RE-ATTEMPT | DEFER_DLV | EDIT_DETAILS) are required.' });
-      return;
-    }
-
-    try {
-      const ndrRes = await submitDelhiveryNdrAction({
-        waybill: targetAwb,
-        act,
-        deferred_date: deferredDate,
-        name,
-        phone,
-        add,
-      });
-      const order = db.orders.find((o) => o.awbNumber === targetAwb || (ship && o.id === ship.orderId));
-      const nowIso = new Date().toISOString();
-      if (ship) {
-        if (act === 'RE-ATTEMPT') {
-          ship.status = 'out_for_delivery';
-          ship.attemptCount += 1;
-        }
-        ship.lastUpdateAt = nowIso;
-      }
-      if (order) {
-        if (act === 'EDIT_DETAILS') {
-          if (name) order.address.name = name;
-          if (phone) order.address.phone = phone;
-          if (add) order.address.line1 = add;
-        }
-        order.events.push({
-          id: `ev-${Date.now()}`,
-          type: 'ndr_update',
-          message: `Delhivery NDR (${act}) submitted for AWB ${targetAwb}${deferredDate ? ` · Deferred to ${deferredDate}` : ''}`,
-          actor: 'staff',
-          actorName: staff.name,
-          createdAt: nowIso,
-        });
-        order.updatedAt = nowIso;
-      }
-      writeAudit(staff, 'DELHIVERY_NDR_ACTION', 'Shipment', targetAwb, '-', `${act}: ${ndrRes.message}`, req);
-      persistDb();
-      if (ship) emitRealtime('shipment.updated', 'admin', ship);
-      if (order) emitRealtime('order.status_changed', `order:${order.orderNumber}`, order);
-      res.json({ ok: true, ndr: ndrRes, shipment: ship, order });
-    } catch (err) {
-      res.status(502).json({ ok: false, message: err instanceof Error ? err.message : 'Delhivery NDR submission failed' });
-    }
-  });
-
-  // Admin: Claims & Support Tickets
-  app.post('/api/v1/admin/claims/:id/resolve', requireRole('claims'), (req, res) => {
-    const staff = getStaffFromReq(req);
-    const claim = db.claims.find((c) => c.id === req.params.id);
-    if (!claim) {
-      res.status(404).json({ code: 'NOT_FOUND', message: 'Claim not found' });
-      return;
-    }
-    claim.status = req.body.status;
-    claim.resolutionNote = req.body.note || '';
-    writeAudit(staff, 'RESOLVE_CLAIM', 'Claim', claim.id, 'open', claim.status, req);
-    persistDb();
-    res.json({ ok: true, claim });
-  });
-
-  app.post('/api/v1/admin/tickets/:id/reply', requireRole('claims'), (req, res) => {
-    const staff = getStaffFromReq(req);
-    const tkt = db.tickets.find((t) => t.id === req.params.id);
-    if (!tkt) {
-      res.status(404).json({ code: 'NOT_FOUND', message: 'Ticket not found' });
-      return;
-    }
-    tkt.messages.push({
-      id: `tm-${Date.now()}`,
-      sender: 'staff',
-      senderName: staff.name,
-      text: req.body.text,
-      createdAt: new Date().toISOString(),
-    });
-    if (req.body.status) tkt.status = req.body.status;
-    persistDb();
-    res.json({ ok: true, ticket: tkt });
   });
 
   // Admin: Products CRUD (auto-synchronizes FEFO batches so new/edited SKUs are immediately purchasable)
@@ -3354,8 +3872,10 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
   app.post('/api/v1/admin/backups/create', requireRole('settings'), (req, res) => {
     const staff = getStaffFromReq(req);
     const fname = `backup-${Date.now()}.db`;
-    backupSqlDatabase(sqlDb, path.join(BACKUP_DIR, fname));
-    writeAudit(staff, 'CREATE_BACKUP', 'Backup', fname, '-', 'SQL snapshot saved', req);
+    if (sqlDb) {
+      backupSqlDatabase(sqlDb, path.join(BACKUP_DIR, fname));
+    }
+    writeAudit(staff, 'CREATE_BACKUP', 'Backup', fname, '-', sqlDb ? 'SQL snapshot saved' : 'Supabase snapshot logged (serverless)', req);
     persistDb();
     res.json({ ok: true, filename: fname });
   });
@@ -3377,15 +3897,17 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
       });
       return;
     }
-    try {
-      saveAuraDatabaseToSql(sqlDb, db as PersistedAuraDatabase);
-    } catch (e) {
-      console.error('SQL mirror persist error:', e);
+    if (sqlDb) {
+      try {
+        saveAuraDatabaseToSql(sqlDb, db as PersistedAuraDatabase);
+      } catch (e) {
+        console.error('SQL mirror persist error:', e);
+      }
     }
     res.json({
       ok: true,
       supabase: status,
-      sqlTables: (await supabaseStorage.getTableStats()) || getSqlTableStats(sqlDb),
+      sqlTables: (await supabaseStorage.getTableStats()) || (sqlDb ? getSqlTableStats(sqlDb) : {}),
     });
   });
 
@@ -3448,6 +3970,52 @@ export function createApiApp(broadcastRealtime?: (evt: RealtimeEvent) => void): 
     res.send(lines.join('\n'));
   });
 
+  const resolvePublicOrigin = (req: Request): string => {
+    const configured = (process.env.APP_URL || '').trim();
+    if (configured && /^https?:\/\//i.test(configured)) {
+      return normalizeOrigin(configured);
+    }
+    const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+      .split(',')[0]
+      .trim();
+    const proto = rawProto === 'http' || rawProto === 'https' ? rawProto : 'https';
+    const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`)
+      .split(',')[0]
+      .trim()
+      .replace(/[^a-zA-Z0-9.:-]/g, '');
+    return normalizeOrigin(`${proto}://${rawHost || `localhost:${PORT}`}`);
+  };
+
+  app.get('/robots.txt', (req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(buildRobotsTxt(resolvePublicOrigin(req)));
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.send(buildSitemapXml(resolvePublicOrigin(req), db.products));
+  });
+
+  app.get('/llms.txt', (req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.send(buildLlmsTxt(resolvePublicOrigin(req), db.products, db.settings, false));
+  });
+
+  app.get('/llms-full.txt', (req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.send(buildLlmsTxt(resolvePublicOrigin(req), db.products, db.settings, true));
+  });
+
+  // Guard unknown /api/* endpoints inside createApiApp so BOTH Vercel serverless & standalone Node return JSON 404
+  app.all('/api/*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(404).json({ code: 'API_ROUTE_NOT_FOUND', message: 'API route not found.' });
+  });
+
   return app;
 }
 
@@ -3479,19 +4047,69 @@ export async function startServer() {
         wss.handleUpgrade(req, socket, head, (ws) => {
           wss.emit('connection', ws, req);
         });
+      } else {
+        socket.destroy();
       }
     } catch {
       socket.destroy();
     }
   });
 
-  wss.on('connection', (ws, req) => {
+  wss.on('connection', async (ws, req) => {
     const url = new URL(req.url || '/', `http://localhost:${PORT}`);
     const lastEventId = Number(url.searchParams.get('lastEventId') || 0);
     const roomParam = url.searchParams.get('rooms') || 'public';
+    const requestedRooms = roomParam.split(',').map((r) => r.trim()).filter(Boolean);
+
+    // Verify active single-instance admin session before permitting 'admin' or 'all' WS rooms
+    let isVerifiedAdminWs = false;
+    let verifiedCustomerId: string | null = null;
+    const cookies = parseCookieHeader(req.headers.cookie);
+
+    if (requestedRooms.includes('admin') || requestedRooms.includes('all')) {
+      try {
+        const cookieTok = String(cookies[ADMIN_SESSION_COOKIE_NAME] || '').trim();
+        if (cookieTok.length >= 16) {
+          const rec = await supabaseStorage.getAdminAuthRecord();
+          if (
+            rec &&
+            rec.activeSessionTokenHash &&
+            !isAdminSessionExpired(rec.activeSessionExpiresAt) &&
+            rec.activeSessionTokenHash === hashSessionToken(cookieTok)
+          ) {
+            isVerifiedAdminWs = true;
+          }
+        }
+      } catch {
+        isVerifiedAdminWs = false;
+      }
+    }
+
+    // Verify customer session cookie or token query param before permitting private customer:<id> rooms
+    try {
+      const custToken = String(cookies[SESSION_COOKIE_NAME] || url.searchParams.get('sessionToken') || '').trim();
+      if (custToken.length >= 16) {
+        const sessionRec = await supabaseStorage.getCustomerSessionByTokenHash(hashSessionToken(custToken));
+        if (sessionRec && sessionRec.customerId && new Date(sessionRec.expiresAt).getTime() > Date.now()) {
+          verifiedCustomerId = sessionRec.customerId;
+        }
+      }
+    } catch {
+      verifiedCustomerId = null;
+    }
+
+    const grantedRooms = requestedRooms.filter((r) => {
+      if (r === 'admin' || r === 'all') return isVerifiedAdminWs;
+      if (r.startsWith('customer:')) {
+        return isVerifiedAdminWs || (verifiedCustomerId !== null && r === `customer:${verifiedCustomerId}`);
+      }
+      return r === 'public';
+    });
+    if (grantedRooms.length === 0) grantedRooms.push('public');
+
     const meta: ClientMeta = {
       ws,
-      rooms: new Set(roomParam.split(',').map((r) => r.trim()).filter(Boolean)),
+      rooms: new Set(grantedRooms),
     };
     clients.add(meta);
 
@@ -3507,7 +4125,15 @@ export async function startServer() {
       try {
         const parsed = JSON.parse(msg.toString());
         if (parsed.type === 'subscribe' && Array.isArray(parsed.rooms)) {
-          parsed.rooms.forEach((r: string) => meta.rooms.add(r));
+          parsed.rooms.forEach((r: string) => {
+            if ((r === 'admin' || r === 'all') && !isVerifiedAdminWs) return;
+            if (r.startsWith('customer:') && !isVerifiedAdminWs && r !== `customer:${verifiedCustomerId || ''}`) return;
+            meta.rooms.add(r);
+          });
+        } else if (parsed.type === 'ping') {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+          }
         }
       } catch {
         // ignore invalid frames
@@ -3515,7 +4141,23 @@ export async function startServer() {
     });
 
     ws.on('close', () => clients.delete(meta));
+    ws.on('error', () => clients.delete(meta));
   });
+
+  // Keep WebSocket connections alive through Cloud Run / reverse-proxy idle timeouts
+  setInterval(() => {
+    for (const c of clients) {
+      if (c.ws.readyState === WebSocket.OPEN) {
+        try {
+          c.ws.ping();
+        } catch {
+          clients.delete(c);
+        }
+      } else if (c.ws.readyState === WebSocket.CLOSED || c.ws.readyState === WebSocket.CLOSING) {
+        clients.delete(c);
+      }
+    }
+  }, 25000);
 
   // Periodically release expired stock reservations (every 30s)
   setInterval(() => {
@@ -3550,28 +4192,96 @@ export async function startServer() {
     }
   }, 30000);
 
+  const resolvePublicOrigin = (req: Request): string => {
+    const configured = (process.env.APP_URL || '').trim();
+    if (configured && /^https?:\/\//i.test(configured)) {
+      return normalizeOrigin(configured);
+    }
+    const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+      .split(',')[0]
+      .trim();
+    const proto = rawProto === 'http' || rawProto === 'https' ? rawProto : 'https';
+    const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`)
+      .split(',')[0]
+      .trim()
+      .replace(/[^a-zA-Z0-9.:-]/g, '');
+    return normalizeOrigin(`${proto}://${rawHost || `localhost:${PORT}`}`);
+  };
+
   // Vite middleware in development, static dist in production
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const distIndexPath = path.join(distDir, 'index.html');
+    const cachedDistIndexHtml = fs.existsSync(distIndexPath)
+      ? fs.readFileSync(distIndexPath, 'utf-8')
+      : null;
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          if (
+            filePath.endsWith('index.html') ||
+            filePath.endsWith('sw.js') ||
+            filePath.endsWith('registerSW.js') ||
+            filePath.endsWith('manifest.webmanifest')
+          ) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          }
+        },
+      })
+    );
+    app.get('*', (req, res) => {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      if (cachedDistIndexHtml) {
+        const canonical = resolveCanonicalUrl(resolvePublicOrigin(req), req.path || '/');
+        const safeCanonical = canonical.replace(/"/g, '&quot;');
+        const hydratedHtml = cachedDistIndexHtml
+          .replace(
+            /<link rel="canonical" href="[^"]*"\s*\/?>/i,
+            `<link rel="canonical" href="${safeCanonical}" />`
+          )
+          .replace(
+            /<meta property="og:url" content="[^"]*"\s*\/?>/i,
+            `<meta property="og:url" content="${safeCanonical}" />`
+          );
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(hydratedHtml);
+        return;
+      }
+      res.sendFile(distIndexPath);
     });
     server.listen(PORT, '0.0.0.0', () => {
       console.log(`Aura Chekku Oil Mill server running at http://localhost:${PORT}`);
     });
   } else {
     // Bind port 3000 immediately so container startup probes never time out while Vite initializes
+    server.on('error', (err) => {
+      console.error('[Server] Listen error:', err);
+    });
     server.listen(PORT, '0.0.0.0', () => {
       console.log(`Aura Chekku Oil Mill server running at http://localhost:${PORT}`);
     });
 
+    let activeViteServer: { close: () => Promise<void> } | null = null;
     const vitePromise = import('vite').then(({ createServer: createViteServer }) =>
       createViteServer({
-        server: { middlewareMode: true, hmr: false },
+        server: {
+          middlewareMode: true,
+          allowedHosts: true,
+          hmr: false,
+          ws: false,
+          watch: null,
+        },
         appType: 'spa',
       })
     );
+    vitePromise
+      .then((vite) => {
+        activeViteServer = vite;
+      })
+      .catch((err) => {
+        console.error('[Vite] Failed to initialize dev middleware:', err);
+      });
 
     app.use(async (req, res, next) => {
       try {
@@ -3581,7 +4291,36 @@ export async function startServer() {
         next(err);
       }
     });
+
+    // Cleanly close Vite middleware on shutdown before exiting
+    const closeVite = () => {
+      try {
+        void activeViteServer?.close();
+      } catch {
+        // ignore
+      }
+    };
+    process.once('SIGTERM', closeVite);
+    process.once('SIGINT', closeVite);
   }
+
+  // Graceful shutdown so local SQLite mirror never corrupts or bloats WAL when dev server restarts
+  const gracefulShutdown = () => {
+    try {
+      server.close();
+    } catch {
+      // ignore
+    }
+    try {
+      sqlDb?.pragma('wal_checkpoint(TRUNCATE)');
+      sqlDb?.close();
+    } catch {
+      // ignore
+    }
+    process.exit(0);
+  };
+  process.once('SIGTERM', gracefulShutdown);
+  process.once('SIGINT', gracefulShutdown);
 }
 
 if (!IS_VERCEL && process.env.DISABLE_SERVER_AUTOSTART !== 'true') {

@@ -24,6 +24,7 @@ import type {
   Subscription,
   SupportTicket,
 } from '../shared/types.ts';
+import type { CustomerCartRecord } from '../shared/accountPersistence.ts';
 
 export const IMAGES = {
   heroMill: '/src/assets/images/hero_chekku_mill_1794881791871.jpg',
@@ -51,6 +52,7 @@ export interface AuraDatabase {
   stockMovements: StockMovement[];
   stockReservations: StockReservation[];
   customers: Customer[];
+  customerCarts?: CustomerCartRecord[];
   addresses: Address[];
   orders: Order[];
   courierPartners: CourierPartner[];
@@ -918,8 +920,8 @@ export function createSeedDatabase(): AuraDatabase {
     announcements: [
       {
         id: 'ann-1',
-        textEn: 'FREE Delivery Inside Madurai (625xxx) · Pan-India Delhivery Business Shipping Outside Madurai!',
-        textTa: 'மதுரைக்குள் (625xxx) இலவச டெலிவரி! வெளியிடங்களுக்கு Delhivery கூரியர் சேவை.',
+        textEn: 'Fresh Wood-Pressed Chekku Oils from Madurai · Order Direct from Cart via WhatsApp!',
+        textTa: 'மதுரை சுத்தமான மரச்செக்கு எண்ணெய்கள் · கூடையிலிருந்து நேரடியாக வாட்ஸ்அப் ஆர்டர்!',
         link: '/shop',
         bgColor: '#1F4D36',
         countdownEnd: new Date(Date.now() + 72 * 3600000).toISOString(),
@@ -1176,13 +1178,7 @@ export function createSeedDatabase(): AuraDatabase {
 
   const staffTimestamp = new Date().toISOString();
   const staff: StaffUser[] = [
-    { id: 'st-owner', name: 'Sivasanjith R.', email: 'owner@aurachekku.in', phone: '+919944163620', role: 'Owner', isActive: true, twoFactorEnabled: true, lastLoginAt: staffTimestamp },
-    { id: 'st-manager', name: 'Kaviyarasan M.', email: 'manager@aurachekku.in', phone: '+919943517648', role: 'Manager', isActive: true, twoFactorEnabled: true, lastLoginAt: staffTimestamp },
-    { id: 'st-packing', name: 'Selvam K.', email: 'packing@aurachekku.in', phone: '+919944163621', role: 'Packing', isActive: true, twoFactorEnabled: false, lastLoginAt: staffTimestamp },
-    { id: 'st-marketing', name: 'Divya Bharathi', email: 'marketing@aurachekku.in', phone: '+919944163622', role: 'Marketing', isActive: true, twoFactorEnabled: false, lastLoginAt: staffTimestamp },
-    { id: 'st-support', name: 'Arun Kumar', email: 'support@aurachekku.in', phone: '+919943517649', role: 'Support', isActive: true, twoFactorEnabled: false, lastLoginAt: staffTimestamp },
-    { id: 'st-accountant', name: 'Natarajan S.', email: 'accounts@aurachekku.in', phone: '+919944163623', role: 'Accountant', isActive: true, twoFactorEnabled: false, lastLoginAt: staffTimestamp },
-    { id: 'st-editor', name: 'Tamilselvi P.', email: 'content@aurachekku.in', phone: '+919944163624', role: 'Content editor', isActive: true, twoFactorEnabled: false, lastLoginAt: staffTimestamp },
+    { id: 'st-owner', name: 'Aurasanjith', email: 'owner@aurachekku.in', phone: '+919944163620', role: 'Owner', isActive: true, twoFactorEnabled: true, lastLoginAt: staffTimestamp },
   ];
 
   const stockMovements: StockMovement[] = [];
@@ -1244,6 +1240,7 @@ export function createSeedDatabase(): AuraDatabase {
     stockMovements,
     stockReservations: [],
     customers,
+    customerCarts: [],
     addresses,
     orders,
     courierPartners,

@@ -1,4 +1,5 @@
-import Database from 'better-sqlite3';
+import { createRequire } from 'module';
+import type Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 import type {
@@ -28,16 +29,19 @@ import type {
   Subscription,
   SupportTicket,
 } from '../shared/types.ts';
+import type { CustomerCartRecord } from '../shared/accountPersistence.ts';
 import type { AuraDatabase } from './seedData.ts';
 
 export type PersistedAuraDatabase = AuraDatabase & { cleanMigrationV2?: boolean };
 
 export function openSqlDatabase(dbPath: string): Database.Database {
+  const require = createRequire(import.meta.url);
+  const BetterSqlite3 = require('better-sqlite3') as typeof Database;
   if (dbPath !== ':memory:') {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
   const initConnection = () => {
-    const sqlite = new Database(dbPath);
+    const sqlite = new BetterSqlite3(dbPath);
     sqlite.pragma('journal_mode = WAL');
     sqlite.pragma('foreign_keys = ON');
     sqlite.pragma('synchronous = NORMAL');
@@ -139,6 +143,16 @@ export function initSqlSchema(sqlite: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone);
     CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email);
 
+    CREATE TABLE IF NOT EXISTS customer_carts (
+      customer_id TEXT PRIMARY KEY,
+      uid TEXT,
+      items_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      payload_json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_customer_carts_uid ON customer_carts(uid);
+
     CREATE TABLE IF NOT EXISTS addresses (
       id TEXT PRIMARY KEY,
       customer_id TEXT NOT NULL,
@@ -195,20 +209,6 @@ export function initSqlSchema(sqlite: Database.Database): void {
     );
     CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
 
-    CREATE TABLE IF NOT EXISTS shipments (
-      id TEXT PRIMARY KEY,
-      order_id TEXT NOT NULL,
-      order_number TEXT NOT NULL,
-      courier_code TEXT NOT NULL,
-      courier_name TEXT NOT NULL,
-      awb TEXT NOT NULL,
-      status TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      payload_json TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_shipments_order ON shipments(order_id);
-
     CREATE TABLE IF NOT EXISTS stock_movements (
       id TEXT PRIMARY KEY,
       variant_id TEXT NOT NULL,
@@ -232,23 +232,6 @@ export function initSqlSchema(sqlite: Database.Database): void {
       product_id TEXT NOT NULL,
       rating INTEGER NOT NULL,
       status TEXT NOT NULL DEFAULT 'approved',
-      created_at TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      payload_json TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS claims (
-      id TEXT PRIMARY KEY,
-      order_id TEXT NOT NULL,
-      status TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      payload_json TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS tickets (
-      id TEXT PRIMARY KEY,
-      status TEXT NOT NULL,
       created_at TEXT NOT NULL,
       sort_order INTEGER NOT NULL DEFAULT 0,
       payload_json TEXT NOT NULL
@@ -345,13 +328,11 @@ export function saveAuraDatabaseToSql(sqlite: Database.Database, state: Persiste
       DELETE FROM products;
       DELETE FROM batches;
       DELETE FROM customers;
+      DELETE FROM customer_carts;
       DELETE FROM addresses;
-      DELETE FROM shipments;
       DELETE FROM stock_movements;
       DELETE FROM stock_reservations;
       DELETE FROM reviews;
-      DELETE FROM claims;
-      DELETE FROM tickets;
       DELETE FROM subscriptions;
       DELETE FROM wholesale_enquiries;
       DELETE FROM contact_enquiries;
@@ -447,6 +428,22 @@ export function saveAuraDatabaseToSql(sqlite: Database.Database, state: Persiste
       );
     });
 
+    const insCart = sqlite.prepare(
+      `INSERT INTO customer_carts (customer_id, uid, items_count, updated_at, sort_order, payload_json)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    );
+    (data.customerCarts || []).forEach((cartRec, idx) => {
+      const itemsCount = (cartRec.lines || []).reduce((s, l) => s + Number(l.qty || 0), 0);
+      insCart.run(
+        cartRec.customerId,
+        cartRec.uid || null,
+        itemsCount,
+        cartRec.updatedAt || nowIso,
+        idx,
+        JSON.stringify(cartRec)
+      );
+    });
+
     const insAddress = sqlite.prepare(
       `INSERT INTO addresses (id, customer_id, name, phone, line1, city, state, pincode, is_default, sort_order, payload_json)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -515,25 +512,6 @@ export function saveAuraDatabaseToSql(sqlite: Database.Database, state: Persiste
       });
     });
 
-    const insShipment = sqlite.prepare(
-      `INSERT INTO shipments (id, order_id, order_number, courier_code, courier_name, awb, status, created_at, sort_order, payload_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    (data.shipments || []).forEach((s, idx) => {
-      insShipment.run(
-        s.id,
-        s.orderId || '',
-        s.orderNumber || '',
-        s.courierCode || '',
-        s.courierName || '',
-        s.awb || '',
-        s.status || 'label_created',
-        s.pickupDate || s.lastUpdateAt || nowIso,
-        idx,
-        JSON.stringify(s)
-      );
-    });
-
     const insMovement = sqlite.prepare(
       `INSERT INTO stock_movements (id, variant_id, batch_id, delta_qty, reason, created_at, sort_order, payload_json)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -571,20 +549,6 @@ export function saveAuraDatabaseToSql(sqlite: Database.Database, state: Persiste
         idx,
         JSON.stringify(r)
       );
-    });
-
-    const insClaim = sqlite.prepare(
-      `INSERT INTO claims (id, order_id, status, created_at, sort_order, payload_json) VALUES (?, ?, ?, ?, ?, ?)`
-    );
-    (data.claims || []).forEach((c, idx) => {
-      insClaim.run(c.id, c.orderId || '', c.status || 'open', c.createdAt || nowIso, idx, JSON.stringify(c));
-    });
-
-    const insTicket = sqlite.prepare(
-      `INSERT INTO tickets (id, status, created_at, sort_order, payload_json) VALUES (?, ?, ?, ?, ?)`
-    );
-    (data.tickets || []).forEach((t, idx) => {
-      insTicket.run(t.id, t.status || 'open', t.createdAt || nowIso, idx, JSON.stringify(t));
     });
 
     const insSub = sqlite.prepare(
@@ -648,13 +612,9 @@ export function saveAuraDatabaseToSql(sqlite: Database.Database, state: Persiste
        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
     );
     const kvEntries: Array<[string, unknown]> = [
-      ['courierPartners', data.courierPartners || []],
-      ['shippingRule', data.shippingRule],
-      ['codRemittances', data.codRemittances || []],
       ['poll', data.poll],
       ['blogPosts', data.blogPosts || []],
       ['siteConfig', data.siteConfig],
-      ['promotionVersions', data.promotionVersions || []],
       ['settings', data.settings],
       ['eventSeq', Number(data.eventSeq || 0)],
       ['cleanMigrationV2', Boolean(data.cleanMigrationV2 ?? true)],
@@ -733,20 +693,31 @@ export function loadAuraDatabaseFromSql(sqlite: Database.Database): PersistedAur
     stockMovements: parseRows<StockMovement>('SELECT payload_json FROM stock_movements ORDER BY sort_order ASC'),
     stockReservations: parseRows<StockReservation>('SELECT payload_json FROM stock_reservations ORDER BY sort_order ASC'),
     customers: parseRows<Customer>('SELECT payload_json FROM customers ORDER BY sort_order ASC'),
+    customerCarts: parseRows<CustomerCartRecord>('SELECT payload_json FROM customer_carts ORDER BY sort_order ASC'),
     addresses: parseRows<Address>('SELECT payload_json FROM addresses ORDER BY sort_order ASC'),
     orders,
-    courierPartners: (kv.get('courierPartners') as CourierPartner[]) || [],
-    shippingRule: kv.get('shippingRule') as ShippingRule,
-    shipments: parseRows<Shipment>('SELECT payload_json FROM shipments ORDER BY sort_order ASC'),
-    codRemittances: (kv.get('codRemittances') as CodRemittance[]) || [],
-    claims: parseRows<ReturnClaim>('SELECT payload_json FROM claims ORDER BY sort_order ASC'),
-    tickets: parseRows<SupportTicket>('SELECT payload_json FROM tickets ORDER BY sort_order ASC'),
+    courierPartners: [],
+    shippingRule: (kv.get('shippingRule') as ShippingRule) || {
+      freeAbovePaise: 0,
+      flatLocalPaise: 0,
+      flatNationalPaise: 0,
+      codEnabled: false,
+      codFeePaise: 0,
+      codMaxOrderPaise: 0,
+      codAllowedPincodePrefixes: [],
+      blockedPincodes: [],
+      selectionStrategy: 'cheapest',
+    },
+    shipments: [],
+    codRemittances: [],
+    claims: [],
+    tickets: [],
     subscriptions: parseRows<Subscription>('SELECT payload_json FROM subscriptions ORDER BY sort_order ASC'),
     reviews: parseRows<Review>('SELECT payload_json FROM reviews ORDER BY sort_order ASC'),
     poll: kv.get('poll') as Poll,
     blogPosts: (kv.get('blogPosts') as BlogPost[]) || [],
     siteConfig: kv.get('siteConfig') as SiteConfig,
-    promotionVersions: (kv.get('promotionVersions') as PromotionVersion[]) || [],
+    promotionVersions: [],
     staff: parseRows<StaffUser>('SELECT payload_json FROM staff_users ORDER BY sort_order ASC'),
     auditLogs: parseRows<AuditLogEntry>('SELECT payload_json FROM audit_logs ORDER BY sort_order ASC'),
     notifications: parseRows<NotificationItem>('SELECT payload_json FROM notifications ORDER BY sort_order ASC'),
@@ -781,7 +752,6 @@ export function getSqlTableStats(sqlite: Database.Database): Record<string, numb
     'addresses',
     'orders',
     'order_items',
-    'shipments',
     'reviews',
     'staff_users',
     'kv_store',

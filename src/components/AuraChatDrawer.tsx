@@ -4,6 +4,7 @@ import { RotateCcw, Send, Sparkles, X, AlertCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
   CHAT_ROLES,
+  parseChatApiResponse,
   resolveChatRole,
   type ChatRoleId,
   type ChatTurn,
@@ -143,12 +144,17 @@ export const AuraChatDrawer: React.FC<AuraChatDrawerProps> = ({
     setSending(true);
     setStreamDraft('');
     const ctrl = new AbortController();
-    const abortTimer = setTimeout(() => ctrl.abort(), 22000);
+    const abortTimer = setTimeout(() => ctrl.abort(), 35000);
 
     try {
       const res = await fetch('/api/v1/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
         signal: ctrl.signal,
         body: JSON.stringify({
           message: text,
@@ -158,21 +164,23 @@ export const AuraChatDrawer: React.FC<AuraChatDrawerProps> = ({
         }),
       });
 
-      const payload = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        reply?: string;
-        model?: ChatTurn['modelUsed'];
-        code?: string;
-        message?: string;
-      };
+      const rawBody = await res.text().catch(() => '');
+      const parsed = parseChatApiResponse({
+        status: res.status,
+        ok: res.ok,
+        contentType: res.headers.get('content-type') || '',
+        redirected: res.redirected,
+        responseUrl: res.url,
+        rawBody,
+      });
 
-      if (!res.ok || !payload.ok) {
-        setErrorCode(payload.code || (res.status === 503 ? 'GEMINI_HIGH_DEMAND' : ''));
-        setErrorMsg(payload.message || `Server error (${res.status})`);
+      if (!parsed.ok) {
+        setErrorCode(parsed.code || '');
+        setErrorMsg(parsed.message || 'Unable to reach Aura Mill Assistant right now. Please tap Retry.');
         return;
       }
 
-      const replyText = (payload.reply || '').trim();
+      const replyText = (parsed.reply || '').trim();
       if (replyText) {
         const modelTurn: ChatTurn = {
           id: `m-${Date.now()}`,
@@ -180,7 +188,7 @@ export const AuraChatDrawer: React.FC<AuraChatDrawerProps> = ({
           text: replyText,
           createdAt: new Date().toISOString(),
           roleId: targetRole,
-          modelUsed: payload.model || resolveChatRole(targetRole).model,
+          modelUsed: parsed.model || resolveChatRole(targetRole).model,
         };
         setTurns((prev) => [...prev, modelTurn]);
       } else {
@@ -189,7 +197,11 @@ export const AuraChatDrawer: React.FC<AuraChatDrawerProps> = ({
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') {
         setErrorCode('GEMINI_HIGH_DEMAND');
-        setErrorMsg('Request timed out due to high model demand. Tap Retry or switch to Quick Mill Support (gemini-3.1-flash-lite).');
+        setErrorMsg(
+          targetRole === 'support'
+            ? 'Request timed out due to high model demand. Please tap Retry or try Oil Advisor (gemini-4-hydrogen).'
+            : 'Request timed out due to high model demand. Tap Retry or switch to Quick Mill Support (gemini-3.1-flash-lite).'
+        );
       } else {
         setErrorMsg(err instanceof Error ? err.message : 'Network error connecting to Aura Assistant.');
       }
@@ -386,6 +398,15 @@ export const AuraChatDrawer: React.FC<AuraChatDrawerProps> = ({
                       >
                         Retry
                       </button>
+                      {errorCode === 'SESSION_REFRESH_REQUIRED' && (
+                        <button
+                          type="button"
+                          onClick={() => window.location.reload()}
+                          className="px-3 py-1 rounded-full bg-[#1F4D36] text-[#FFF6DE] text-[11px] font-bold cursor-pointer"
+                        >
+                          Refresh Page
+                        </button>
+                      )}
                       {errorCode === 'GEMINI_HIGH_DEMAND' && roleId !== 'support' && (
                         <button
                           type="button"
@@ -396,6 +417,18 @@ export const AuraChatDrawer: React.FC<AuraChatDrawerProps> = ({
                           className="px-3 py-1 rounded-full bg-[#1F4D36] text-[#FFF6DE] text-[11px] font-bold cursor-pointer"
                         >
                           Use Quick Support (Flash Lite)
+                        </button>
+                      )}
+                      {errorCode === 'GEMINI_HIGH_DEMAND' && roleId === 'support' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRoleId('concierge');
+                            sendMessage(lastPrompt, true, 'concierge');
+                          }}
+                          className="px-3 py-1 rounded-full bg-[#1F4D36] text-[#FFF6DE] text-[11px] font-bold cursor-pointer"
+                        >
+                          Try Oil Advisor (Gemini 4)
                         </button>
                       )}
                     </div>

@@ -1,38 +1,37 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   BarChart3,
   Bell,
   Box,
   Boxes,
   CheckCheck,
+  CheckCircle2,
   ChevronRight,
   Command,
+  Database,
   ExternalLink,
   HelpCircle,
   LayoutDashboard,
-  Megaphone,
+  LogOut,
   Menu,
   MoreHorizontal,
-  PackageCheck,
   Plus,
+  RefreshCw,
   Search,
   Settings,
   Shield,
+  ShieldCheck,
   ShoppingBag,
-  Smartphone,
-  Truck,
   Users,
   Volume2,
   VolumeX,
+  XCircle,
 } from 'lucide-react';
 import { formatINR } from '../../shared/businessRules';
 import { useStore } from '../../context/StoreContext';
-import type { StaffRole } from '../../shared/types';
 import { Button, Drawer, Modal } from '../../components/UI';
+import { SupabaseHeartbeat } from '../../components/SupabaseHeartbeat';
 import { useAdmin, type AdminQuickAction } from './AdminContext';
-
-const ALL_ROLES: StaffRole[] = ['Owner', 'Manager', 'Packing', 'Marketing', 'Support', 'Accountant', 'Content editor'];
 
 interface NavEntry {
   id: string;
@@ -50,8 +49,9 @@ export const AdminShell: React.FC<{
 }> = ({ activeSection, onSelectSection, children }) => {
   const { navigate, pushToast } = useStore();
   const {
-    role,
-    setRole,
+    adminUsername,
+    sessionId,
+    logoutAdmin,
     data,
     can,
     adminFetch,
@@ -60,27 +60,35 @@ export const AdminShell: React.FC<{
     setDensity,
     soundEnabled,
     setSoundEnabled,
-    wsLive,
+    liveSync,
     setPendingQuickAction,
     setFocusedEntityId,
+    backendStatus,
+    backendChecking,
+    writeSanityRunning,
+    cartSessionRunning,
+    heartbeatCount,
+    checkBackendStatus,
+    runOrdersWriteSanityTest,
+    runCartSessionDiagnostic,
   } = useAdmin();
 
   const [collapsed, setCollapsed] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
+
+  const backendHealth = backendStatus?.health || (backendChecking ? 'checking' : 'unreachable');
+  const instanceInfo = backendStatus?.instance || null;
 
   const navItems: NavEntry[] = useMemo(
     () => [
       { id: 'dashboard', label: 'Control Room', group: 'Operations', icon: LayoutDashboard, perm: 'dashboard' },
       { id: 'orders', label: 'Orders', group: 'Operations', icon: ShoppingBag, perm: 'orders', badge: data?.kpis.toPack },
-      { id: 'packing', label: 'Packing Station', group: 'Operations', icon: PackageCheck, perm: 'orders' },
-      { id: 'shipping', label: 'Shipping Hub', group: 'Operations', icon: Truck, perm: 'shipping', badge: data?.kpis.toShip },
-      { id: 'claims', label: 'Returns & Tickets', group: 'Operations', icon: AlertTriangle, perm: 'claims', badge: data?.claims.filter((c) => c.status === 'open').length },
-      { id: 'phone_view', label: 'Owner Phone', group: 'Operations', icon: Smartphone, perm: 'dashboard' },
       { id: 'products', label: 'Products & Prices', group: 'Catalog & CRM', icon: Box, perm: 'products' },
       { id: 'stock', label: 'Stock & Batches', group: 'Catalog & CRM', icon: Boxes, perm: 'stock', badge: data?.kpis.lowStockCount },
       {
@@ -91,17 +99,16 @@ export const AdminShell: React.FC<{
         perm: 'customers',
         badge: (data?.wholesaleEnquiriesCount || 0) + (data?.contactEnquiriesCount || 0),
       },
-      { id: 'ads', label: 'Ads & Promotions', group: 'Growth & Governance', icon: Megaphone, perm: 'promotions' },
       { id: 'reports', label: 'Reports & GST', group: 'Growth & Governance', icon: BarChart3, perm: 'reports' },
-      { id: 'staff', label: 'Staff & Audit Log', group: 'Growth & Governance', icon: Shield, perm: 'staff' },
+      { id: 'staff', label: 'Admin Security & Log', group: 'Growth & Governance', icon: Shield, perm: 'staff' },
       { id: 'settings', label: 'Settings & Backup', group: 'Growth & Governance', icon: Settings, perm: 'settings' },
     ],
     [data]
   );
 
   const allowedNav = useMemo(
-    () => navItems.filter((n) => can(n.perm) || (role === 'Content editor' && (n.id === 'products' || n.id === 'ads'))),
-    [navItems, can, role]
+    () => navItems.filter((n) => can(n.perm)),
+    [navItems, can]
   );
 
   const activeNav = navItems.find((n) => n.id === activeSection) || navItems[0];
@@ -152,7 +159,7 @@ export const AdminShell: React.FC<{
       return { screens, orders: [], products: [], batches: [] };
     }
     const orders = data.orders
-      .filter((o) => `${o.orderNumber} ${o.customerName} ${o.customerPhone} ${o.awbNumber || ''}`.toLowerCase().includes(q))
+      .filter((o) => `${o.orderNumber} ${o.customerName} ${o.customerPhone}`.toLowerCase().includes(q))
       .slice(0, 5);
     const products = data.products
       .filter((p) => `${p.nameEn} ${p.nameTa} ${p.variants.map((v) => v.sku).join(' ')}`.toLowerCase().includes(q))
@@ -195,11 +202,20 @@ export const AdminShell: React.FC<{
           collapsed ? 'w-[72px]' : 'w-[264px]'
         }`}
       >
-        <div className="h-[60px] px-4 flex items-center justify-between border-b border-white/10">
+        <div className="h-[60px] px-3 flex items-center justify-between gap-2 border-b border-white/10">
           {!collapsed && (
-            <button type="button" onClick={() => navigate('/')} className="text-left cursor-pointer min-w-0">
-              <div className="font-display font-bold text-base text-[#E3A21A] truncate">Aura Chekku</div>
-              <div className="text-[11px] text-[#DDEBCB] truncate">Mill Operations Console</div>
+            <button type="button" onClick={() => navigate('/')} className="flex items-center gap-2.5 text-left cursor-pointer min-w-0">
+              <span className="w-11 h-8 rounded-lg bg-[#F6F3EC] border border-[#E3A21A]/60 overflow-hidden shrink-0">
+                <img
+                  src="/assets/aistudio/auratm_16afcc77.jpg"
+                  alt="Aura Chekku Oil Mill Logo"
+                  className="w-full h-full object-cover scale-[1.42]"
+                />
+              </span>
+              <div className="min-w-0">
+                <div className="font-display font-bold text-base text-[#E3A21A] truncate leading-tight">Aura Chekku</div>
+                <div className="text-[11px] text-[#DDEBCB] truncate leading-tight">Mill Operations Console</div>
+              </div>
             </button>
           )}
           <button
@@ -255,17 +271,78 @@ export const AdminShell: React.FC<{
 
         {!collapsed && (
           <div className="p-3 border-t border-white/10 space-y-2">
-            <div className="text-[11px] text-[#DDEBCB] flex items-center justify-between">
-              <span>Live Sync</span>
-              <span className="font-mono font-bold text-[#E3A21A]">{wsLive ? 'CONNECTED' : 'RECONNECT'}</span>
-            </div>
             <button
               type="button"
-              onClick={() => navigate('/')}
-              className="w-full min-h-[36px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              onClick={() => setDiagnosticsOpen(true)}
+              className="w-full text-[11px] text-[#DDEBCB] hover:text-white flex items-center justify-between cursor-pointer"
             >
-              <ExternalLink className="w-3.5 h-3.5" /> Open Storefront
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    backendHealth === 'reachable' && instanceInfo?.isExpectedInstance
+                      ? 'bg-emerald-400'
+                      : backendHealth === 'degraded' || backendHealth === 'checking'
+                        ? 'bg-amber-400 animate-pulse'
+                        : 'bg-rose-400'
+                  }`}
+                />
+                <span>Supabase Health</span>
+              </span>
+              <span className="font-mono font-bold text-[#E3A21A]">
+                {instanceInfo?.isLocalFallback
+                  ? 'LOCAL FALLBACK'
+                  : backendHealth === 'reachable'
+                    ? `${(backendStatus?.projectRef || 'LIVE').slice(0, 6)} · ${backendStatus?.latencyMs ?? 0}ms`
+                    : backendHealth === 'degraded'
+                      ? 'DEGRADED'
+                      : backendHealth === 'checking'
+                        ? 'CHECKING'
+                        : 'OFFLINE'}
+              </span>
             </button>
+            <button
+              type="button"
+              data-testid="admin-live-sync-status"
+              onClick={() => {
+                void refreshAdmin(true);
+                void checkBackendStatus();
+                pushToast('info', 'Refreshing live Supabase orders & sync status...');
+              }}
+              title={liveSync.detail}
+              className="w-full text-[11px] text-[#DDEBCB]/90 hover:text-white flex items-center justify-between px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    liveSync.isHealthy ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400 animate-pulse'
+                  }`}
+                />
+                <span>Live Sync</span>
+              </span>
+              <span
+                className={`font-mono font-bold ${
+                  liveSync.isHealthy ? 'text-emerald-300' : 'text-[#E3A21A]'
+                }`}
+              >
+                {liveSync.label}
+              </span>
+            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="min-h-[34px] px-2 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <ExternalLink className="w-3 h-3" /> Store
+              </button>
+              <button
+                type="button"
+                onClick={() => void logoutAdmin()}
+                className="min-h-[34px] px-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <LogOut className="w-3 h-3" /> Sign Out
+              </button>
+            </div>
           </div>
         )}
       </aside>
@@ -273,8 +350,8 @@ export const AdminShell: React.FC<{
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Bar with Breadcrumbs */}
-        <header className="h-[60px] sticky top-0 z-20 bg-white border-b border-[#4B2E1A]/15 px-2.5 sm:px-4 md:px-6 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
+        <header className="h-[60px] sticky top-0 z-20 bg-white border-b border-[#4B2E1A]/15 px-2.5 sm:px-4 md:px-5 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
             <button
               type="button"
               onClick={() => setMoreSheetOpen(true)}
@@ -284,7 +361,7 @@ export const AdminShell: React.FC<{
               <Menu className="w-4 h-4" />
             </button>
 
-            <div className="hidden lg:flex items-center gap-1.5 text-xs text-[#4B2E1A]/75 shrink-0">
+            <div className="hidden 2xl:flex items-center gap-1.5 text-xs text-[#4B2E1A]/75 shrink-0">
               <span className="font-semibold text-[#1F4D36]">Aura Admin</span>
               <ChevronRight className="w-3.5 h-3.5 opacity-50" />
               <span className="text-[#4B2E1A]/65">{activeNav.group}</span>
@@ -292,41 +369,59 @@ export const AdminShell: React.FC<{
               <span className="font-bold text-[#1D1B16]">{activeNav.label}</span>
             </div>
 
+            <div className="hidden lg:flex 2xl:hidden items-center gap-1.5 text-xs text-[#4B2E1A]/75 shrink-0">
+              <span className="font-bold text-[#1D1B16] truncate max-w-[130px]">{activeNav.label}</span>
+            </div>
+
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Search commands, orders, batches, or products"
-              className="w-full sm:w-64 md:w-80 min-w-0 min-h-[36px] px-2.5 sm:px-3 rounded-lg bg-[#FFF6DE]/70 hover:bg-[#FFF6DE] border border-[#4B2E1A]/15 text-xs text-[#4B2E1A]/80 flex items-center justify-between gap-2 cursor-pointer"
+              className="flex-1 sm:flex-initial sm:w-40 lg:w-44 xl:w-48 max-w-[220px] min-w-[120px] min-h-[36px] px-2.5 rounded-lg bg-[#FFF6DE]/70 hover:bg-[#FFF6DE] border border-[#4B2E1A]/15 text-xs text-[#4B2E1A]/80 flex items-center justify-between gap-2 cursor-pointer"
             >
-              <span className="inline-flex items-center gap-1.5 sm:gap-2 truncate">
+              <span className="inline-flex items-center gap-1.5 truncate min-w-0">
                 <Search className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate hidden sm:inline">Jump or search...</span>
-                <span className="truncate sm:hidden">{activeNav.label} · Search</span>
+                <span className="truncate hidden sm:inline">Search...</span>
+                <span className="truncate sm:hidden">{activeNav.label}</span>
               </span>
-              <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white border border-[#4B2E1A]/15 font-mono text-[10px]">Ctrl+K</kbd>
+              <kbd className="hidden sm:inline-block shrink-0 px-1.5 py-0.5 rounded bg-white border border-[#4B2E1A]/15 font-mono text-[10px]">Ctrl+K</kbd>
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <select
-              value={role}
-              onChange={(e) => {
-                const next = e.target.value as StaffRole;
-                setRole(next);
-                pushToast('info', `Switched staff role to ${next}`);
-              }}
-              aria-label="Staff Role Switcher"
-              className="max-w-[116px] sm:max-w-none min-h-[36px] px-2 sm:px-2.5 rounded-lg bg-[#DDEBCB]/70 text-[#1F4D36] text-xs font-bold border border-[#1F4D36]/20 cursor-pointer truncate"
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Live Supabase Heartbeat (SELECT 1 every 30 seconds) */}
+            <SupabaseHeartbeat
+              variant="header"
+              onOpenDiagnostics={() => setDiagnosticsOpen(true)}
+            />
+
+            <div
+              data-testid="admin-single-owner-badge"
+              title={`Single Admin Active Instance (${sessionId || 'Verified'})`}
+              className="hidden sm:inline-flex min-h-[36px] px-2 rounded-lg bg-[#DDEBCB]/80 text-[#1F4D36] text-xs font-bold border border-[#1F4D36]/20 items-center gap-1.5 whitespace-nowrap"
             >
-              {ALL_ROLES.map((r) => (
-                <option key={r} value={r}>Role: {r}</option>
-              ))}
-            </select>
+              <ShieldCheck className="w-3.5 h-3.5 text-[#1F4D36] shrink-0" />
+              <span>{adminUsername}</span>
+              <span className="hidden 2xl:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#1F4D36] text-[#FFF6DE]">
+                1 Instance
+              </span>
+            </div>
+
+            <button
+              type="button"
+              data-testid="admin-signout-btn"
+              onClick={() => void logoutAdmin()}
+              title="Sign out and release the single-instance Admin lock"
+              className="min-h-[36px] px-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden lg:inline">Sign Out</span>
+            </button>
 
             <button
               type="button"
               onClick={() => setDensity(density === 'comfortable' ? 'compact' : 'comfortable')}
-              className="hidden xl:inline-flex items-center justify-center min-h-[36px] px-2.5 rounded-lg bg-[#FFF6DE]/70 border border-[#4B2E1A]/15 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="hidden 2xl:inline-flex items-center justify-center min-h-[36px] px-2.5 rounded-lg bg-[#FFF6DE]/70 border border-[#4B2E1A]/15 text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
               {density === 'comfortable' ? 'Dense' : 'Roomy'}
             </button>
@@ -336,19 +431,17 @@ export const AdminShell: React.FC<{
                 type="button"
                 onClick={() => setQuickCreateOpen((v) => !v)}
                 aria-label="Quick create menu"
-                className="min-h-[36px] px-3 rounded-lg bg-[#E3A21A] hover:bg-[#d59614] text-[#1D1B16] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="min-h-[36px] px-2.5 rounded-lg bg-[#E3A21A] hover:bg-[#d59614] text-[#1D1B16] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">Quick Create</span>
+                <Plus className="w-4 h-4 shrink-0" />
+                <span className="hidden lg:inline">Quick Create</span>
               </button>
               {quickCreateOpen && (
                 <div className="absolute right-0 top-11 w-56 rounded-xl bg-white border border-[#4B2E1A]/20 p-1.5 space-y-0.5 z-30 shadow-lg">
                   {[
-                    { label: 'Manual Phone Order', sec: 'orders', action: 'manual_order' as const },
+                    { label: 'Manual WhatsApp / Phone Order', sec: 'orders', action: 'manual_order' as const },
                     { label: 'Add Mill Batch (FEFO)', sec: 'stock', action: 'new_batch' as const },
                     { label: 'New Oil / Pantry SKU', sec: 'products', action: 'new_product' as const },
-                    { label: 'New Coupon / Offer', sec: 'ads', action: 'new_coupon' as const },
-                    { label: 'Book Courier Shipment', sec: 'shipping', action: 'new_shipment' as const },
                   ].map((q) => (
                     <button
                       key={q.label}
@@ -388,6 +481,22 @@ export const AdminShell: React.FC<{
           </div>
         </header>
 
+        {instanceInfo?.isLocalFallback && (
+          <div className="bg-rose-50 border-b border-rose-300 px-4 md:px-6 py-2.5 text-xs text-rose-950 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <strong>Supabase PostgreSQL not configured on this host:</strong> Orders cannot be placed until{' '}
+              <code className="px-1 py-0.5 rounded bg-rose-100 font-mono">SUPABASE_DB_URL</code> is added in this deployment&apos;s Environment Variables / Secrets.
+            </div>
+            <button
+              type="button"
+              onClick={() => setDiagnosticsOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-rose-700 text-white font-bold cursor-pointer"
+            >
+              View Diagnostics
+            </button>
+          </div>
+        )}
+
         <main className="flex-1 p-4 md:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
       </div>
 
@@ -396,8 +505,8 @@ export const AdminShell: React.FC<{
         {[
           { id: 'dashboard', label: 'Home', icon: LayoutDashboard, badge: 0 },
           { id: 'orders', label: 'Orders', icon: ShoppingBag, badge: data?.kpis.toPack || 0 },
-          { id: 'shipping', label: 'Ship', icon: Truck, badge: data?.kpis.toShip || 0 },
-          { id: 'phone_view', label: 'Phone View', icon: Smartphone, badge: 0 },
+          { id: 'products', label: 'Products', icon: Box, badge: 0 },
+          { id: 'stock', label: 'Stock', icon: Boxes, badge: data?.kpis.lowStockCount || 0 },
         ].map((b) => {
           const Icon = b.icon;
           const active = activeSection === b.id;
@@ -428,7 +537,7 @@ export const AdminShell: React.FC<{
           className="flex flex-col items-center justify-center gap-0.5 h-full cursor-pointer text-[#FFF6DE]/90"
         >
           <MoreHorizontal className="w-4 h-4" />
-          <span className="text-[10px]">All (13)</span>
+          <span className="text-[10px]">All (8)</span>
         </button>
       </nav>
 
@@ -450,6 +559,16 @@ export const AdminShell: React.FC<{
             </button>
           ))}
           <Button variant="forest" className="w-full mt-4" onClick={() => navigate('/')}>Back to Customer Store</Button>
+          <Button
+            variant="danger"
+            className="w-full"
+            onClick={() => {
+              setMoreSheetOpen(false);
+              void logoutAdmin();
+            }}
+          >
+            Sign Out Admin ({adminUsername})
+          </Button>
         </div>
       </Drawer>
 
@@ -511,7 +630,7 @@ export const AdminShell: React.FC<{
             type="text"
             value={globalSearch}
             onChange={(e) => setGlobalSearch(e.target.value)}
-            placeholder="Search screens, Order #, AWB, Customer phone, Batch #, SKU..."
+            placeholder="Search screens, Order #, Customer phone, Batch #, SKU..."
             className="w-full min-h-[42px] px-3.5 rounded-xl bg-white border border-[#4B2E1A]/20 text-sm"
           />
           <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
@@ -621,6 +740,228 @@ export const AdminShell: React.FC<{
               <kbd className="px-2 py-1 rounded bg-white border border-[#4B2E1A]/20 font-mono text-[11px] font-bold">{k}</kbd>
             </div>
           ))}
+        </div>
+      </Modal>
+
+      {/* Supabase Connection Health & Persistence Diagnostics Modal */}
+      <Modal
+        open={diagnosticsOpen}
+        onClose={() => setDiagnosticsOpen(false)}
+        title="Supabase Connection Health"
+        maxWidth="max-w-xl"
+      >
+        <div className="space-y-3.5 text-xs text-[#1D1B16]">
+          {/* Dedicated 30-second SELECT 1 Heartbeat Card */}
+          <SupabaseHeartbeat variant="card" />
+
+          {/* Instance Verification & Anti-Local / Anti-Stale Banner */}
+          <div
+            className={`p-3.5 rounded-2xl border space-y-2 ${
+              backendHealth === 'reachable' && instanceInfo?.isExpectedInstance
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                : backendHealth === 'degraded' || backendHealth === 'checking'
+                  ? 'bg-amber-50 border-amber-300 text-amber-950'
+                  : 'bg-rose-50 border-rose-300 text-rose-950'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="flex items-start gap-2.5">
+                {backendHealth === 'reachable' && instanceInfo?.isExpectedInstance ? (
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                )}
+                <div>
+                  <div className="font-bold text-sm">
+                    {backendHealth === 'reachable' && instanceInfo?.isExpectedInstance
+                      ? 'Verified Remote Supabase Instance (Live)'
+                      : instanceInfo?.isLocalFallback
+                        ? 'Warning: Local Fallback Mode Active'
+                        : backendHealth === 'degraded'
+                          ? 'Supabase Health Degraded'
+                          : backendHealth === 'checking'
+                            ? 'Checking Supabase API Heartbeat...'
+                            : 'Backend / Supabase Unreachable'}
+                  </div>
+                  <div className="text-[11px] opacity-85 mt-0.5">
+                    {instanceInfo?.reason || 'Periodic 15s anti-cache heartbeat active.'}
+                  </div>
+                </div>
+              </div>
+              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/70 border border-black/10 shrink-0">
+                HB #{backendStatus?.heartbeatSeq ?? heartbeatCount}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-[11px] font-mono">
+              <div className="px-2.5 py-1.5 rounded-lg bg-white/70 border border-black/10">
+                <span className="opacity-65">Project:</span>{' '}
+                <strong>{backendStatus?.projectRef || 'none'}</strong>
+                {instanceInfo?.expectedProjectRef && (
+                  <span className="opacity-70">
+                    {instanceInfo.isExpectedInstance ? ' (matched)' : ` != ${instanceInfo.expectedProjectRef}`}
+                  </span>
+                )}
+              </div>
+              <div className="px-2.5 py-1.5 rounded-lg bg-white/70 border border-black/10">
+                <span className="opacity-65">DB / Mode:</span>{' '}
+                <strong>{instanceInfo?.databaseName || '—'}</strong> ({backendStatus?.mode || 'unknown'})
+              </div>
+              <div className="px-2.5 py-1.5 rounded-lg bg-white/70 border border-black/10">
+                <span className="opacity-65">API Heartbeat:</span>{' '}
+                <strong>
+                  {backendStatus?.apiHeartbeat
+                    ? `${backendStatus.apiHeartbeat.ok ? 'ALIVE' : 'ERR'} · HTTP ${backendStatus.apiHeartbeat.httpStatus ?? '—'} · ${backendStatus.apiHeartbeat.latencyMs}ms`
+                    : 'pending'}
+                </strong>
+              </div>
+              <div className="px-2.5 py-1.5 rounded-lg bg-white/70 border border-black/10">
+                <span className="opacity-65">DB Ping / Guard:</span>{' '}
+                <strong>{backendStatus?.latencyMs ?? 0}ms</strong> ·{' '}
+                {instanceInfo?.isLocalFallback || instanceInfo?.isStaleCache ? 'FALLBACK/STALE' : 'No Local Cache'}
+              </div>
+            </div>
+          </div>
+
+          {backendStatus?.tableCounts && (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {[
+                { label: 'Orders', val: backendStatus.tableCounts.orders },
+                { label: 'Customers', val: backendStatus.tableCounts.customers },
+                { label: 'Saved Carts', val: backendStatus.tableCounts.customer_carts },
+                { label: 'Sessions', val: backendStatus.tableCounts.customer_sessions ?? 0 },
+                { label: 'Products', val: backendStatus.tableCounts.products },
+              ].map((t) => (
+                <div key={t.label} className="p-2 rounded-xl bg-[#FFF6DE]/70 border border-[#4B2E1A]/15 text-center">
+                  <div className="text-[10px] font-bold uppercase text-[#4B2E1A]/70">{t.label}</div>
+                  <div className="font-mono text-base font-bold text-[#1F4D36] mt-0.5">{t.val}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Authenticated Session & Cart Table Persistence Diagnostic Card */}
+          <div className="p-3.5 rounded-2xl bg-white border border-[#4B2E1A]/15 space-y-2">
+            <div>
+              <div className="font-bold text-sm text-[#1D1B16]">Authenticated Session &amp; Cart Persistence Test</div>
+              <div className="text-[11px] text-[#4B2E1A]/75">
+                Creates an authenticated Supabase session, writes to <code>public.customer_carts</code>, reads it back across a fresh session lookup, and cleans up automatically.
+              </div>
+            </div>
+
+            {backendStatus?.cartSessionCheck ? (
+              <div className="space-y-1.5 pt-1">
+                {[
+                  { label: 'Authenticated session created & verified', ok: backendStatus.cartSessionCheck.sessionCreated && backendStatus.cartSessionCheck.sessionVerified },
+                  { label: 'Authenticated write to public.customer_carts', ok: backendStatus.cartSessionCheck.cartWritten },
+                  { label: 'Immediate read-back verified from Supabase', ok: backendStatus.cartSessionCheck.cartReadBackVerified },
+                  { label: 'Cross-refresh session rehydration verified', ok: backendStatus.cartSessionCheck.rehydratedAcrossSession },
+                  { label: 'Cleanup DELETE verified (zero rows left)', ok: backendStatus.cartSessionCheck.cleanedUp },
+                ].map((step) => (
+                  <div
+                    key={step.label}
+                    className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[#FFF6DE]/50 border border-[#4B2E1A]/10"
+                  >
+                    <span className="font-medium">{step.label}</span>
+                    <span className={`font-mono font-bold ${step.ok ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {step.ok ? 'PASS' : 'FAIL'}
+                    </span>
+                  </div>
+                ))}
+                <div className="text-[11px] font-mono text-[#4B2E1A]/70 flex items-center justify-between pt-0.5">
+                  <span>Session: {backendStatus.cartSessionCheck.sessionIdMasked}</span>
+                  <span>{backendStatus.cartSessionCheck.durationMs}ms</span>
+                </div>
+              </div>
+            ) : (
+              <div className="p-2 rounded-xl bg-[#FFF6DE]/50 text-[#4B2E1A]/80 text-[11px]">
+                Click <strong>Test Cart Session</strong> below (or run <code>npm run diagnose:supabase</code>) to verify authenticated session + cart persistence end-to-end.
+              </div>
+            )}
+          </div>
+
+          {/* Orders Table Write Sanity Test Card */}
+          <div className="p-3.5 rounded-2xl bg-white border border-[#4B2E1A]/15 space-y-2">
+            <div>
+              <div className="font-bold text-sm text-[#1D1B16]">Orders Table Write Sanity Test</div>
+              <div className="text-[11px] text-[#4B2E1A]/75">
+                Inserts a temporary diagnostic row into <code>public.orders</code>, reads it back, and deletes it automatically.
+              </div>
+            </div>
+
+            {backendStatus?.ordersWriteCheck ? (
+              <div className="space-y-1.5 pt-1">
+                {[
+                  { label: 'INSERT into public.orders', ok: backendStatus.ordersWriteCheck.inserted },
+                  { label: 'SELECT read-back verification', ok: backendStatus.ordersWriteCheck.readBackVerified },
+                  { label: 'Cleanup DELETE verified (zero rows left)', ok: backendStatus.ordersWriteCheck.cleanedUp },
+                ].map((step) => (
+                  <div
+                    key={step.label}
+                    className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[#FFF6DE]/50 border border-[#4B2E1A]/10"
+                  >
+                    <span className="font-medium">{step.label}</span>
+                    <span className={`font-mono font-bold ${step.ok ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {step.ok ? 'PASS' : 'FAIL'}
+                    </span>
+                  </div>
+                ))}
+                <div className="text-[11px] font-mono text-[#4B2E1A]/70 flex items-center justify-between pt-0.5">
+                  <span>Probe: {backendStatus.ordersWriteCheck.orderNumber}</span>
+                  <span>{backendStatus.ordersWriteCheck.durationMs}ms</span>
+                </div>
+                {backendStatus.ordersWriteCheck.error && (
+                  <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-[11px]">
+                    {backendStatus.ordersWriteCheck.error}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="p-2 rounded-xl bg-[#FFF6DE]/50 text-[#4B2E1A]/80 text-[11px]">
+                No orders write test run since server startup. Click <strong>Test Orders Write</strong> below to verify.
+              </div>
+            )}
+          </div>
+
+          {backendStatus?.error && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-[11px]">
+              <strong>Last error:</strong> {backendStatus.error}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={backendChecking}
+              onClick={() => void checkBackendStatus()}
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Refresh Heartbeat
+            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={cartSessionRunning}
+                onClick={() => void runCartSessionDiagnostic()}
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                Test Cart Session
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                loading={writeSanityRunning}
+                onClick={() => void runOrdersWriteSanityTest()}
+              >
+                <Database className="w-3.5 h-3.5" />
+                Test Orders Write
+              </Button>
+            </div>
+          </div>
         </div>
       </Modal>
     </div>

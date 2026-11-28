@@ -2,148 +2,155 @@ import React, { useEffect, useState } from 'react';
 import {
   Check,
   Database,
+  KeyRound,
+  LogOut,
   MessageSquare,
-  Shield,
-  UserCheck,
+  MonitorSmartphone,
+  ShieldCheck,
 } from 'lucide-react';
-import type { StaffRole, StoreSettings } from '../../shared/types';
+import type { StoreSettings } from '../../shared/types';
 import { Button, Input, Modal } from '../../components/UI';
+import { AdminSeoAuditPanel } from '../../components/AdminSeoAuditPanel';
 import { useStore } from '../../context/StoreContext';
 import { useAdmin } from './AdminContext';
 
-const ROLES_LIST: StaffRole[] = ['Owner', 'Manager', 'Packing', 'Marketing', 'Support', 'Accountant', 'Content editor'];
-
-/* ==================== STAFF ROSTER, RBAC MATRIX & AUDIT LOG ==================== */
+/* ==================== SINGLE ADMIN SECURITY, LOCK & AUDIT LOG ==================== */
 export const AdminStaffAndAudit: React.FC = () => {
   const { pushToast } = useStore();
-  const { data, role, adminFetch, refreshAdmin } = useAdmin();
+  const { data, adminUsername, sessionId, activeInstance, adminFetch, logoutAdmin } = useAdmin();
   const [filterActor, setFilterActor] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [updatingPass, setUpdatingPass] = useState(false);
 
   if (!data) return null;
 
-  const updateStaffMember = async (id: string, patch: { role?: StaffRole; isActive?: boolean; twoFactorEnabled?: boolean }) => {
-    const res = await adminFetch(`/api/v1/admin/staff/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    });
-    const d = await res.json();
-    if (!res.ok) {
-      pushToast('error', d.message || 'Could not update staff member');
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPassword || !newPassword) {
+      pushToast('error', 'Enter your current and new admin password.');
       return;
     }
-    await refreshAdmin();
-    pushToast('success', 'Staff access updated!');
+    if (newPassword.length < 8) {
+      pushToast('error', 'New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      pushToast('error', 'New password and confirmation do not match.');
+      return;
+    }
+    setUpdatingPass(true);
+    try {
+      const res = await adminFetch('/api/v1/admin/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      if (!res.ok) {
+        pushToast('error', d.message || 'Could not update admin password.');
+        return;
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      pushToast('success', d.message || 'Admin password updated securely.');
+    } finally {
+      setUpdatingPass(false);
+    }
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-w-5xl">
       <div>
-        <h1 className="font-display text-2xl font-bold">Staff Team, 7-Role RBAC &amp; Audit Log</h1>
-        <p className="text-xs text-[#4B2E1A]/75">Enforced server-side permissions with immutable change trail.</p>
+        <h1 className="font-display text-2xl font-bold">Single Admin Security &amp; Audit Log</h1>
+        <p className="text-xs text-[#4B2E1A]/75">
+          Only one verified Admin account exists globally, locked to a single active browser instance at a time in Supabase PostgreSQL.
+        </p>
       </div>
 
-      {/* Staff Team Roster (Owner Editable) */}
-      <div className="rounded-xl bg-white p-4 border border-[#4B2E1A]/15 space-y-3 overflow-x-auto">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-bold flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-[#1F4D36]" /> Staff Accounts ({data.staff.length})
-          </h2>
-          {role !== 'Owner' && <span className="text-[11px] text-[#4B2E1A]/70">Switch role selector to Owner to edit team access</span>}
+      {/* Single Admin Account & Active Instance Lock Card */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="rounded-xl bg-white p-5 border border-[#4B2E1A]/15 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#1F4D36]" /> Single Admin Account
+              </h2>
+              <p className="text-xs text-[#4B2E1A]/75 mt-0.5">
+                Multi-staff role switching is disabled. Customer accounts never receive admin permissions.
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-mono text-[11px] font-bold shrink-0">
+              1 ADMIN ONLY
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div className="p-3 rounded-xl bg-[#FFF6DE]/60 border border-[#4B2E1A]/12">
+              <div className="text-[10px] uppercase font-bold text-[#4B2E1A]/65">Admin ID</div>
+              <div className="font-mono font-bold text-sm text-[#1F4D36] mt-0.5">{adminUsername}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-[#FFF6DE]/60 border border-[#4B2E1A]/12">
+              <div className="text-[10px] uppercase font-bold text-[#4B2E1A]/65">Active Instance Lock</div>
+              <div className="font-mono font-bold text-sm text-[#1F4D36] mt-0.5">{sessionId || 'Verified'}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-[#FFF6DE]/60 border border-[#4B2E1A]/12 sm:col-span-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <MonitorSmartphone className="w-4 h-4 text-[#1F4D36] shrink-0" />
+                <div className="truncate">
+                  <div className="font-bold text-[#1D1B16] truncate">
+                    {activeInstance?.deviceLabel || 'Current Verified Browser'}
+                  </div>
+                  <div className="text-[11px] text-[#4B2E1A]/70">
+                    {activeInstance?.startedAt
+                      ? `Signed in ${new Date(activeInstance.startedAt).toLocaleString('en-IN')}`
+                      : 'Active single-instance lock enforced across all devices'}
+                  </div>
+                </div>
+              </div>
+              <Button variant="danger" size="sm" onClick={() => void logoutAdmin()}>
+                <LogOut className="w-3.5 h-3.5" /> Release Lock
+              </Button>
+            </div>
+          </div>
         </div>
-        {data.staff.length === 0 ? (
-          <p className="text-xs text-[#4B2E1A]/75 py-3">Staff list is visible to Owner accounts.</p>
-        ) : (
-          <table className="w-full text-xs text-left">
-            <thead>
-              <tr className="border-b border-[#4B2E1A]/12 bg-[#FFF6DE]/50 text-[11px] uppercase text-[#4B2E1A]/75">
-                <th className="p-2.5">Name &amp; Contact</th>
-                <th className="p-2.5">Assigned Role</th>
-                <th className="p-2.5">2FA</th>
-                <th className="p-2.5">Status</th>
-                <th className="p-2.5 text-right">Last Login</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F2E2B8]">
-              {data.staff.map((m) => (
-                <tr key={m.id} className="h-[44px]">
-                  <td className="p-2.5">
-                    <div className="font-bold">{m.name}</div>
-                    <div className="font-mono text-[11px] text-[#4B2E1A]/70">{m.email} · {m.phone}</div>
-                  </td>
-                  <td className="p-2.5">
-                    <select
-                      aria-label={`Role for ${m.name}`}
-                      disabled={role !== 'Owner'}
-                      value={m.role}
-                      onChange={(e) => updateStaffMember(m.id, { role: e.target.value as StaffRole })}
-                      className="min-h-[34px] px-2.5 rounded-lg bg-[#FFF6DE]/50 border border-[#4B2E1A]/20 text-xs font-bold disabled:opacity-60"
-                    >
-                      {ROLES_LIST.map((r) => <option key={r} value={r}>{r}</option>)}
-                    </select>
-                  </td>
-                  <td className="p-2.5">
-                    <button
-                      type="button"
-                      disabled={role !== 'Owner'}
-                      onClick={() => updateStaffMember(m.id, { twoFactorEnabled: !m.twoFactorEnabled })}
-                      className={`px-2 py-0.5 rounded font-mono text-[11px] font-bold cursor-pointer disabled:opacity-60 ${
-                        m.twoFactorEnabled ? 'bg-[#DDEBCB] text-[#1F4D36]' : 'bg-neutral-200 text-neutral-700'
-                      }`}
-                    >
-                      {m.twoFactorEnabled ? '2FA ON' : '2FA OFF'}
-                    </button>
-                  </td>
-                  <td className="p-2.5">
-                    <button
-                      type="button"
-                      disabled={role !== 'Owner'}
-                      onClick={() => updateStaffMember(m.id, { isActive: !m.isActive })}
-                      className={`px-2 py-0.5 rounded font-mono text-[11px] font-bold cursor-pointer disabled:opacity-60 ${
-                        m.isActive ? 'bg-[#16A34A] text-white' : 'bg-[#DC2626] text-white'
-                      }`}
-                    >
-                      {m.isActive ? 'ACTIVE' : 'DISABLED'}
-                    </button>
-                  </td>
-                  <td className="p-2.5 text-right font-mono text-[11px] text-[#4B2E1A]/75">
-                    {new Date(m.lastLoginAt).toLocaleDateString('en-IN')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
 
-      {/* RBAC Matrix */}
-      <div className="rounded-xl bg-white p-4 border border-[#4B2E1A]/15 overflow-x-auto">
-        <h2 className="font-display text-base font-bold mb-2.5 flex items-center gap-2">
-          <Shield className="w-4 h-4 text-[#1F4D36]" /> Permission Matrix (Server-Enforced)
-        </h2>
-        <table className="w-full text-xs text-left">
-          <thead>
-            <tr className="border-b border-[#4B2E1A]/12 text-[11px] uppercase text-[#4B2E1A]/75">
-              <th className="py-2 px-2">Role</th>
-              <th className="py-2 px-2">Orders &amp; Pack</th>
-              <th className="py-2 px-2">Shipping</th>
-              <th className="py-2 px-2">Stock</th>
-              <th className="py-2 px-2">Ads Studio</th>
-              <th className="py-2 px-2">Settings &amp; Staff</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#F2E2B8]">
-            {ROLES_LIST.map((r) => (
-              <tr key={r} className="h-[36px]">
-                <td className="py-1.5 px-2 font-bold">{r}</td>
-                <td className="px-2">{r === 'Content editor' ? '—' : '✓'}</td>
-                <td className="px-2">{['Owner', 'Manager', 'Packing', 'Support', 'Accountant'].includes(r) ? '✓' : '—'}</td>
-                <td className="px-2">{['Owner', 'Manager', 'Packing', 'Support', 'Accountant'].includes(r) ? '✓' : '—'}</td>
-                <td className="px-2">{['Owner', 'Manager', 'Marketing', 'Accountant', 'Content editor'].includes(r) ? '✓' : '—'}</td>
-                <td className="px-2">{r === 'Owner' ? 'Full' : r === 'Manager' ? 'View' : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {/* Change Admin Password */}
+        <form onSubmit={handlePasswordChange} className="rounded-xl bg-white p-5 border border-[#4B2E1A]/15 space-y-3 text-xs">
+          <h2 className="font-display text-base font-bold flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-[#1F4D36]" /> Update Admin Password
+          </h2>
+          <p className="text-[11px] text-[#4B2E1A]/75">
+            Stored as a salted scrypt hash inside Supabase PostgreSQL (<code>public.admin_auth</code>).
+          </p>
+          <Input
+            label="Current Password"
+            type="password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            required
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <Input
+              label="New Password (8+ chars)"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+            />
+            <Input
+              label="Confirm New Password"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+            />
+          </div>
+          <Button type="submit" disabled={updatingPass}>
+            <Check className="w-4 h-4" /> {updatingPass ? 'Updating...' : 'Save New Password'}
+          </Button>
+        </form>
       </div>
 
       {/* Audit Log */}
@@ -154,7 +161,7 @@ export const AdminStaffAndAudit: React.FC = () => {
             type="search"
             value={filterActor}
             onChange={(e) => setFilterActor(e.target.value)}
-            placeholder="Filter by staff, entity or action..."
+            placeholder="Filter by action, entity or admin..."
             className="min-h-[36px] px-3 rounded-lg bg-[#FFF6DE]/50 border border-[#4B2E1A]/20 text-xs w-64"
           />
         </div>
@@ -343,6 +350,8 @@ export const AdminSettingsAndBackup: React.FC = () => {
           <Button variant="secondary" onClick={createBackup}>Create Backup Snapshot</Button>
         </div>
       </div>
+
+      <AdminSeoAuditPanel />
 
       <div className="rounded-xl bg-white p-5 border-2 border-[#DC2626]/30 flex flex-wrap items-center justify-between gap-4">
         <div>

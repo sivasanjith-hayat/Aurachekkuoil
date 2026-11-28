@@ -70,6 +70,40 @@ CREATE INDEX IF NOT EXISTS idx_customers_uid ON customers(uid);
 CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone);
 CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email);
 
+CREATE TABLE IF NOT EXISTS customer_carts (
+  customer_id TEXT PRIMARY KEY,
+  uid TEXT,
+  items_count INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  payload_json JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_customer_carts_uid ON customer_carts(uid);
+
+CREATE TABLE IF NOT EXISTS customer_auth_accounts (
+  customer_id TEXT PRIMARY KEY,
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL DEFAULT '',
+  provider TEXT NOT NULL DEFAULT 'email',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_customer_auth_email ON customer_auth_accounts(lower(email));
+CREATE INDEX IF NOT EXISTS idx_customer_auth_phone ON customer_auth_accounts(phone);
+
+CREATE TABLE IF NOT EXISTS customer_sessions (
+  token_hash TEXT PRIMARY KEY,
+  customer_id TEXT NOT NULL,
+  guest_id TEXT,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  last_seen_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_customer_sessions_customer ON customer_sessions(customer_id);
+CREATE INDEX IF NOT EXISTS idx_customer_sessions_expires ON customer_sessions(expires_at);
+
+
 CREATE TABLE IF NOT EXISTS addresses (
   id TEXT PRIMARY KEY,
   customer_id TEXT NOT NULL,
@@ -126,20 +160,6 @@ CREATE TABLE IF NOT EXISTS order_items (
 );
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
 
-CREATE TABLE IF NOT EXISTS shipments (
-  id TEXT PRIMARY KEY,
-  order_id TEXT NOT NULL,
-  order_number TEXT NOT NULL,
-  courier_code TEXT NOT NULL,
-  courier_name TEXT NOT NULL,
-  awb TEXT NOT NULL,
-  status TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  payload_json JSONB NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_shipments_order ON shipments(order_id);
-
 CREATE TABLE IF NOT EXISTS stock_movements (
   id TEXT PRIMARY KEY,
   variant_id TEXT NOT NULL,
@@ -163,23 +183,6 @@ CREATE TABLE IF NOT EXISTS reviews (
   product_id TEXT NOT NULL,
   rating INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'approved',
-  created_at TEXT NOT NULL,
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  payload_json JSONB NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS claims (
-  id TEXT PRIMARY KEY,
-  order_id TEXT NOT NULL,
-  status TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  payload_json JSONB NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS tickets (
-  id TEXT PRIMARY KEY,
-  status TEXT NOT NULL,
   created_at TEXT NOT NULL,
   sort_order INTEGER NOT NULL DEFAULT 0,
   payload_json JSONB NOT NULL
@@ -257,20 +260,33 @@ CREATE TABLE IF NOT EXISTS kv_store (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS admin_auth (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  active_session_token_hash TEXT,
+  active_session_id TEXT,
+  active_session_device TEXT,
+  active_session_started_at TEXT,
+  active_session_last_seen_at TEXT,
+  active_session_expires_at TEXT,
+  updated_at TEXT NOT NULL
+);
+
 -- Enable Row Level Security across all tables (server uses service_role or direct PostgreSQL connection)
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE product_variants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customer_carts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customer_auth_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customer_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE addresses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE shipments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE stock_movements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE stock_reservations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
-ALTER TABLE claims ENABLE ROW LEVEL SECURITY;
-ALTER TABLE tickets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE wholesale_enquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE contact_enquiries ENABLE ROW LEVEL SECURITY;
@@ -280,6 +296,7 @@ ALTER TABLE staff_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE kv_store ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admin_auth ENABLE ROW LEVEL SECURITY;
 
 -- Row Level Security Policies for public.orders & public.order_items
 -- Ensures Admin roles (Owner, Manager, Packing, admin) and service_role have SELECT access
@@ -370,4 +387,45 @@ CREATE POLICY customer_select_own_order_items
         )
     )
   );
+
+DROP POLICY IF EXISTS customer_manage_own_cart ON public.customer_carts;
+CREATE POLICY customer_manage_own_cart
+  ON public.customer_carts
+  FOR ALL
+  TO authenticated, service_role
+  USING (
+    auth.role() = 'service_role'
+    OR (uid IS NOT NULL AND coalesce(auth.jwt() ->> 'sub', '') = uid)
+  )
+  WITH CHECK (
+    auth.role() = 'service_role'
+    OR (uid IS NOT NULL AND coalesce(auth.jwt() ->> 'sub', '') = uid)
+  );
+
+DROP POLICY IF EXISTS service_manage_customer_auth_accounts ON public.customer_auth_accounts;
+CREATE POLICY service_manage_customer_auth_accounts
+  ON public.customer_auth_accounts
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS service_manage_customer_sessions ON public.customer_sessions;
+CREATE POLICY service_manage_customer_sessions
+  ON public.customer_sessions
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS service_manage_admin_auth ON public.admin_auth;
+CREATE POLICY service_manage_admin_auth
+  ON public.admin_auth
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+
+
 

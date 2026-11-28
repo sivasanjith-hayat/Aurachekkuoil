@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Bell,
@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
-  Truck,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { formatINR, fuzzyMatchProducts } from '../../shared/businessRules';
@@ -18,7 +17,6 @@ import type { Batch, Product, Review } from '../../shared/types';
 import {
   BottleFillProgress,
   DripUnderline,
-  TruckOnTimeline,
 } from '../../components/SignatureAnimations';
 import {
   BottomSheet,
@@ -59,7 +57,7 @@ export const ShopPage: React.FC = () => {
   const [priceCap, setPriceCap] = useState<number>(1000000);
   const [offerOnly, setOfferOnly] = useState(urlParams.get('offer') === 'true');
   const [sort, setSort] = useState('popular');
-  const [searchQ, setSearchQ] = useState('');
+  const [searchQ, setSearchQ] = useState(urlParams.get('q') || '');
   const [visibleCount, setVisibleCount] = useState(12);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [mobileCols, setMobileCols] = useState<1 | 2>(2);
@@ -69,6 +67,8 @@ export const ShopPage: React.FC = () => {
     setUseFilter(p.get('use') || 'all');
     setCatFilter(p.get('category') || 'all');
     setOfferOnly(p.get('offer') === 'true');
+    const qParam = p.get('q');
+    if (qParam !== null) setSearchQ(qParam);
   }, [currentPath]);
 
   const filtered = useMemo(() => {
@@ -364,24 +364,35 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
   const [spinDeg, setSpinDeg] = useState(0);
   const [activeTab, setActiveTab] = useState<'about' | 'benefits' | 'use' | 'nutrition' | 'storage'>('about');
 
-  // Pincode Delivery Checker
-  const [pincode, setPincode] = useState('600001');
-  const [rateInfo, setRateInfo] = useState<{
-    serviceable: boolean;
-    codAvailable: boolean;
-    reason?: string;
-    options: Array<{ name: string; ratePaise: number; estimatedDays: number; estimatedDate: string }>;
-  } | null>(null);
-  const [checkingPin, setCheckingPin] = useState(false);
-
   // Back-in-stock Notify Me
   const [notifyPhone, setNotifyPhone] = useState('');
   const [notifySent, setNotifySent] = useState(false);
 
+  const productsRef = useRef(products);
+  productsRef.current = products;
+
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    fetch(`/api/v1/products/${slug}`, { cache: 'no-store' })
+    const localInitial = productsRef.current.find((p) => p.slug === slug);
+    if (localInitial) {
+      const def = localInitial.variants.find((v) => v.sizeLabel === '1 L') || localInitial.variants[0];
+      setDetailData((prev) =>
+        prev?.product.slug === slug
+          ? prev
+          : {
+              product: localInitial,
+              batches: [],
+              reviews: [],
+              related: productsRef.current.filter((p) => p.id !== localInitial.id).slice(0, 4),
+            }
+      );
+      setSelectedVariantId((prev) => prev || def?.id || '');
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    fetch(`/api/v1/products/${encodeURIComponent(slug)}`, { credentials: 'include', cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Product not found'))))
       .then((d) => {
         if (!active) return;
@@ -391,17 +402,23 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
         markViewed(d.product.id);
       })
       .catch(() => {
-        const local = products.find((p) => p.slug === slug);
+        const local = productsRef.current.find((p) => p.slug === slug);
         if (local && active) {
-          setDetailData({ product: local, batches: [], reviews: [], related: products.slice(0, 4) });
-          setSelectedVariantId(local.variants[0]?.id || '');
+          setDetailData({
+            product: local,
+            batches: [],
+            reviews: [],
+            related: productsRef.current.filter((p) => p.id !== local.id).slice(0, 4),
+          });
+          const def = local.variants.find((v) => v.sizeLabel === '1 L') || local.variants[0];
+          setSelectedVariantId(def?.id || '');
         }
       })
       .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
-  }, [slug, products, markViewed]);
+  }, [slug, markViewed]);
 
   const product = detailData?.product;
   const variant = product?.variants.find((v) => v.id === selectedVariantId) || product?.variants[0];
@@ -417,38 +434,13 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
     }
   }, [product, variant?.id, variant?.sizeLabel]);
 
-  const checkPincode = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (!product || !variant) return;
-    setCheckingPin(true);
-    try {
-      const res = await fetch('/api/v1/shipping/rates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          pincode,
-          lines: [{ productId: product.id, variantId: variant.id, qty }],
-          subtotalPaise: variant.pricePaise * qty,
-          isCod: false,
-        }),
-      });
-      const data = await res.json();
-      setRateInfo(data);
-    } finally {
-      setCheckingPin(false);
-    }
-  };
-
-  useEffect(() => {
-    if (product && variant) checkPincode();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [variant?.id]);
-
   const handleNotifyStock = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!variant) return;
     const res = await fetch('/api/v1/stock-alerts', {
       method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ variantId: variant.id, phone: notifyPhone }),
     });
@@ -702,45 +694,6 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
             </div>
           )}
 
-          {/* Pincode Courier Rate & COD Checker */}
-          <div className="pt-4 border-t border-[#F2E2B8] space-y-2.5">
-            <p className="text-xs font-bold text-[#4B2E1A] flex items-center gap-1.5">
-              <Truck className="w-4 h-4 text-[#1F4D36]" /> {t.pincodeCheckLabel}
-            </p>
-            <form onSubmit={checkPincode} className="flex gap-2">
-              <input
-                type="text"
-                maxLength={6}
-                value={pincode}
-                onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))}
-                placeholder="Enter 6-digit pincode"
-                aria-label="Pincode"
-                className="flex-1 min-h-[42px] px-4 rounded-full bg-[#FFF6DE] border border-[#4B2E1A]/20 text-sm font-mono font-bold"
-              />
-              <Button type="submit" variant="secondary" size="sm" loading={checkingPin}>
-                {t.pincodeBtn}
-              </Button>
-            </form>
-
-            {rateInfo && (
-              <div className="rounded-2xl bg-[#FFF6DE]/70 p-3 text-xs space-y-1.5">
-                {!rateInfo.serviceable ? (
-                  <p className="text-[#C7402D] font-semibold">{rateInfo.reason}</p>
-                ) : (
-                  <>
-                    <TruckOnTimeline progressPercent={rateInfo.options[0]?.estimatedDays === 1 ? 85 : 55} />
-                    <div className="flex items-center justify-between font-semibold text-[#1F4D36]">
-                      <span>Arrives by {rateInfo.options[0]?.estimatedDate} ({rateInfo.options[0]?.name})</span>
-                      <span>{rateInfo.options[0]?.ratePaise === 0 ? 'FREE' : formatINR(rateInfo.options[0]?.ratePaise || 6000)}</span>
-                    </div>
-                    <p className="text-[#4B2E1A]/80">
-                      ✓ Fresh wood-pressed mill dispatch available for this pincode
-                    </p>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
         </div>
       </div>
 

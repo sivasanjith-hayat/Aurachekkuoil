@@ -305,7 +305,7 @@ const PROCESS_STAGES = [
   { num: '04', title: '14 RPM Vaagai Wood Pressing', ta: 'வாகை மரச்செக்கு ஆட்டல்', desc: 'Seasoned Vaagai wood pestle turns slowly at 14 RPM, keeping pressing temperature cool under 42°C.' },
   { num: '05', title: '48-Hour Gravity Settling', ta: '48 மணி நேர இயற்கை தெளிவு', desc: 'Zero chemical clarifiers or heat bleaching. Fine seed sediments gently settle to the tank bottom naturally.' },
   { num: '06', title: 'NABL Lab Purity Check', ta: 'NABL ஆய்வக சோதனை', desc: 'Every batch is tested for FFA acidity, peroxide freshness, moisture, and 0% mineral or argemone adulteration.' },
-  { num: '07', title: 'Leak-Proof Bottle Sealing & Courier Dispatch', ta: 'பாதுகாப்பான பேக்கிங் & டெலிவரி', desc: 'Induction-sealed glass & food-grade tins packed in honeycomb sleeves and shipped via Shiprocket & Delhivery.' },
+  { num: '07', title: 'Leak-Proof Bottle Sealing & Direct Mill Dispatch', ta: 'பாதுகாப்பான பேக்கிங் & டெலிவரி', desc: 'Induction-sealed glass & food-grade tins packed safely in honeycomb sleeves and dispatched directly from our Madurai mill.' },
 ];
 
 export const OurProcessPage: React.FC = () => {
@@ -473,6 +473,8 @@ export const WholesalePage: React.FC = () => {
     setFormErr('');
     const res = await fetch('/api/v1/wholesale-enquiry', {
       method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         businessName: biz,
@@ -940,7 +942,7 @@ export const BlogPage: React.FC = () => {
 /* ==================== CONTACT & FAQ PAGE ==================== */
 const FAQS = [
   { q: 'Are Aura Chekku oils 100% unrefined and chemical-free?', a: 'Yes! Pressed at 14 RPM below 42°C in Vaagai wooden mortars and gravity-settled for 48 hours—zero hexane, zero bleaching.' },
-  { q: 'How do you pack glass and oil bottles to prevent courier leakage?', a: 'Every bottle is induction-foil sealed, shrink-capped, wrapped in triple-layer honeycomb paper, and checked via our mandatory 4-point Packing Photo Checklist.' },
+  { q: 'How do you pack glass and oil bottles to prevent leakage?', a: 'Every bottle is induction-foil sealed, shrink-capped, and wrapped in triple-layer honeycomb paper before dispatch from our Madurai mill.' },
   { q: 'What happens if an oil bottle leaks during transit?', a: 'Snap one photo and report on the Track Order page—we dispatch a free replacement or issue an instant refund immediately.' },
   { q: 'Can I cancel my order?', a: 'Yes, any order can be cancelled in one tap on the Track Order page before it is packed.' },
 ];
@@ -957,6 +959,8 @@ export const ContactPage: React.FC = () => {
     e.preventDefault();
     const res = await fetch('/api/v1/contact-enquiry', {
       method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, phone, message: msg }),
     });
@@ -1000,9 +1004,9 @@ export const ContactPage: React.FC = () => {
             </a>
           </div>
           <div className="rounded-2xl bg-white/10 p-4 text-xs space-y-1">
-            <div className="font-bold text-[#E3A21A]">Store &amp; Courier Dispatch Hours</div>
+            <div className="font-bold text-[#E3A21A]">Store &amp; Mill Dispatch Hours</div>
             <div>Mon – Sat: 8:30 AM – 8:00 PM IST</div>
-            <div>Same-day courier handoff from Madurai for orders before 2:00 PM.</div>
+            <div>Fast direct mill dispatch &amp; WhatsApp order confirmation from Madurai.</div>
           </div>
         </div>
 
@@ -1074,8 +1078,8 @@ export const PoliciesPage: React.FC = () => {
       <h1 className="font-display text-3xl font-bold">Shipping, Returns, Refunds & India DPDP Privacy Policy</h1>
       <div className="rounded-[24px] bg-white p-6 md:p-8 border border-[#4B2E1A]/15 space-y-5 text-sm leading-relaxed text-[#4B2E1A]">
         <section>
-          <h2 className="font-display text-lg font-bold text-[#1D1B16]">1. Pan-India Courier Shipping Policy</h2>
-          <p className="mt-1">All orders are dispatched exclusively via Shiprocket, Delhivery, DTDC, and India Post. Free shipping applies automatically above ₹1,499.</p>
+          <h2 className="font-display text-lg font-bold text-[#1D1B16]">1. Direct Mill &amp; WhatsApp Delivery Policy</h2>
+          <p className="mt-1">All orders are placed directly from your cart via WhatsApp and fulfilled fresh from our Madurai oil mill with direct delivery coordination.</p>
         </section>
         <section>
           <h2 className="font-display text-lg font-bold text-[#1D1B16]">2. Zero-Leakage Guarantee &amp; Replacements</h2>

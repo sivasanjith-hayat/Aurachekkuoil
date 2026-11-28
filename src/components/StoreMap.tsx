@@ -40,8 +40,8 @@ export const StoreGoogleMap: React.FC<{
     (async () => {
       try {
         const [cfgRes, locRes] = await Promise.all([
-          fetch('/api/v1/maps/config'),
-          fetch('/api/v1/store-location'),
+          fetch('/api/v1/maps/config', { credentials: 'include', cache: 'no-store' }),
+          fetch('/api/v1/store-location', { credentials: 'include', cache: 'no-store' }),
         ]);
         if (!active) return;
 

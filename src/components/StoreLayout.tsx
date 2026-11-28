@@ -21,36 +21,14 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import type { ConfirmationResult } from '../lib/firebase';
 import { calculatePriceAndDiscounts, formatINR, fuzzyMatchProducts, getVariantImage } from '../shared/businessRules';
-import { isMaduraiPincode } from '../shared/delhiveryRates';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { MOTION_TOKENS, shakeAnimation } from '../design-system/motion';
 import { OilDropMascot } from './Mascot';
 import { BottleToCartFlight, SeedBurst, WavyDivider } from './SignatureAnimations';
 import { Button, Drawer, Modal, QuantityStepper, SizeSelector, ToastViewport } from './UI';
 import { AuraChatDrawer } from './AuraChatDrawer';
-
-const GoogleGIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      fill="#4285F4"
-      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-    />
-    <path
-      fill="#34A853"
-      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-    />
-    <path
-      fill="#FBBC05"
-      d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-    />
-    <path
-      fill="#EA4335"
-      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-    />
-  </svg>
-);
+import { CartDirectOrderPanel } from './CartDirectOrderPanel';
 
 export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -70,14 +48,7 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
     setAppliedCoupon,
     customer,
     signInWithGoogle,
-    signInWithEmail,
-    signUpWithEmail,
-    sendPasswordReset,
-    sendPhoneOtp,
-    verifyPhoneOtp,
     customerOrders,
-    deliveryPincode,
-    setDeliveryPincode,
     loginGateOpen,
     setLoginGateOpen,
     cartDrawerOpen,
@@ -99,19 +70,9 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
-  // Real-time Firebase Sign-In Modal state (Phone SMS, Email/Password, Google)
-  const [gateMethod, setGateMethod] = useState<'phone' | 'email' | 'google'>('phone');
-  const [gatePhone, setGatePhone] = useState('');
-  const [gatePhoneName, setGatePhoneName] = useState('');
-  const [gateOtpSent, setGateOtpSent] = useState(false);
-  const [gateConfirmResult, setGateConfirmResult] = useState<ConfirmationResult | null>(null);
-  const [gateOtpCode, setGateOtpCode] = useState('');
-  const [gateEmailMode, setGateEmailMode] = useState<'signin' | 'signup' | 'reset'>('signin');
-  const [gateEmail, setGateEmail] = useState('');
-  const [gatePassword, setGatePassword] = useState('');
-  const [gateEmailName, setGateEmailName] = useState('');
-  const [gateEmailPhone, setGateEmailPhone] = useState('');
+  // Google-only Sign-In Modal state
   const [gateBusy, setGateBusy] = useState(false);
+  const [gateErr, setGateErr] = useState('');
 
   // Announcement bar cycle + dismiss for today
   const [annDismissed, setAnnDismissed] = useState(() => {
@@ -179,9 +140,9 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
       customer,
       pointValuePaise: 100,
       shippingRule,
-      pincode: deliveryPincode.length === 6 ? deliveryPincode : '625001',
+      selectedShippingPaise: 0,
     });
-  }, [cart, products, siteConfig, appliedCoupon, customer, shippingRule, deliveryPincode]);
+  }, [cart, products, siteConfig, appliedCoupon, customer, shippingRule]);
 
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
@@ -196,7 +157,7 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
       customer,
       pointValuePaise: 100,
       shippingRule,
-      pincode: deliveryPincode.length === 6 ? deliveryPincode : '625001',
+      selectedShippingPaise: 0,
     });
     if (test.couponError) {
       setCouponErrorShake(true);
@@ -217,11 +178,20 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   });
 
-  // Offer Popup after 12s dwell (never on checkout/cart)
+  // Offer Popup after 12s dwell (never on checkout, order-success, track, admin, wholesale, or open cart)
   const [offerPopupOpen, setOfferPopupOpen] = useState(false);
   const [popupBurst, setPopupBurst] = useState(false);
   useEffect(() => {
-    if (currentPath.startsWith('/checkout') || currentPath.startsWith('/admin') || currentPath.startsWith('/wholesale')) return;
+    const blockedRoute =
+      currentPath.startsWith('/checkout') ||
+      currentPath.startsWith('/order-success') ||
+      currentPath.startsWith('/track') ||
+      currentPath.startsWith('/admin') ||
+      currentPath.startsWith('/wholesale');
+    if (blockedRoute || cartDrawerOpen) {
+      setOfferPopupOpen(false);
+      return;
+    }
     if (typeof window !== 'undefined' && window.location.search.includes('autostart=1')) return;
     const seen = localStorage.getItem('aura_popup_seen_at');
     if (seen && Date.now() - Number(seen) < 7 * 86400000) return;
@@ -233,7 +203,7 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('aura_popup_seen_at', String(Date.now()));
     }, 12000);
     return () => clearTimeout(timer);
-  }, [currentPath, siteConfig]);
+  }, [currentPath, siteConfig, cartDrawerOpen]);
 
   // Quick View selected variant
   const [qvVariantId, setQvVariantId] = useState('');
@@ -264,9 +234,6 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
       setListeningVoice(false);
     }
   };
-
-  const freeLimit = shippingRule?.freeAbovePaise || 149900;
-  const freeProgressPct = cartBreakdown ? Math.min(100, Math.round(((freeLimit - cartBreakdown.freeDeliveryRemainingPaise) / freeLimit) * 100)) : 0;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FFF6DE] text-[#1D1B16] paper-grain pb-16 md:pb-0">
@@ -332,12 +299,14 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                 e.preventDefault();
                 navigate('/');
               }}
-              className="flex items-center gap-1 sm:gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E3A21A] rounded-xl group"
+              className="flex items-center gap-1.5 sm:gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E3A21A] rounded-xl group"
             >
-              <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-[#1F4D36] border-2 border-[#1D1B16] shadow-[2px_2px_0_#1D1B16] flex items-center justify-center group-hover:-rotate-6 transition-transform shrink-0">
-                <svg width="16" height="16" viewBox="0 0 40 40" fill="none" aria-hidden="true" className="sm:w-[18px] sm:h-[18px]">
-                  <path d="M20 5C20 5 10 17 10 25C10 30.52 14.48 35 20 35C25.52 35 30 30.52 30 25C30 17 20 5 20 5Z" fill="#E3A21A" />
-                </svg>
+              <span className="h-9 w-12 sm:h-11 sm:w-14 rounded-xl bg-[#F6F3EC] border-2 border-[#1D1B16] shadow-[2px_2px_0_#1D1B16] overflow-hidden flex items-center justify-center group-hover:scale-[1.03] transition-transform shrink-0">
+                <img
+                  src="/assets/aistudio/auratm_16afcc77.jpg"
+                  alt="Aura Chekku Oil Mill Logo"
+                  className="w-full h-full object-cover scale-[1.45]"
+                />
               </span>
               <span className="font-display text-[14px] sm:text-lg md:text-xl font-bold tracking-tight text-[#1D1B16]">
                 {lang === 'ta' ? 'ஆரா செக்கு' : 'Aura Chekku'}
@@ -443,14 +412,6 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                 <span>{lang === 'ta' ? 'உள்நுழைக' : 'Sign In'}</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={() => navigate('/admin')}
-              className="hidden lg:inline-flex min-h-[38px] px-3 rounded-full bg-[#1F4D36]/12 text-[#1F4D36] text-xs font-bold items-center hover:bg-[#1F4D36] hover:text-[#FFF6DE] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {t.navAdmin}
-            </button>
 
             {/* Sticky Cart Button with Tactile Shadow & Bouncing Badge */}
             <button
@@ -594,7 +555,7 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                 {customer ? customer.name : lang === 'ta' ? 'உள்நுழைக / பதிவு' : 'Sign In / Account'}
               </div>
               <div className="text-[10px] text-[#4B2E1A]/80 truncate leading-tight">
-                {customer ? `Orders (${customerOrders.length}) · ${customer.auraPoints} Drops` : 'Phone SMS · Email · Google'}
+                {customer ? `Orders (${customerOrders.length}) · ${customer.auraPoints} Drops` : 'Google Account · Live Sync'}
               </div>
             </div>
           </div>
@@ -641,23 +602,6 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
             <span>{lang === 'en' ? 'EN / தமிழ்' : 'தமிழ் / EN'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => (customer ? navigate('/account') : setLoginGateOpen(true))}
-            className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
-              isMaduraiPincode(deliveryPincode)
-                ? 'bg-[#DDEBCB] text-[#1F4D36] border-[#1F4D36]/35'
-                : 'bg-[#FFF6DE] text-[#4B2E1A] border-[#4B2E1A]/25'
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-[#1F4D36]" />
-            <span>
-              {isMaduraiPincode(deliveryPincode)
-                ? `Madurai ${deliveryPincode || '625001'} · FREE`
-                : `Pin ${deliveryPincode} · Delhivery`}
-            </span>
-          </button>
-
           {[
             { label: lang === 'ta' ? 'அனைத்தும் (9)' : 'All 9', path: '/shop' },
             { label: lang === 'ta' ? 'மரச்செக்கு எண்ணெய்' : 'Chekku Oils', path: '/shop?use=chekku_oils' },
@@ -685,8 +629,15 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
       <footer className="bg-[#4B2E1A] text-[#FFF6DE] pt-8 pb-28 md:pb-10 px-4 md:px-8">
         <div className="max-w-[1280px] mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div>
+            <div className="w-36 h-24 rounded-2xl bg-[#F6F3EC] border-2 border-[#E3A21A]/50 shadow-md overflow-hidden mb-3">
+              <img
+                src="/assets/aistudio/auratm_16afcc77.jpg"
+                alt="Aura Chekku Oil Mill Official Logo"
+                className="w-full h-full object-cover scale-[1.35]"
+              />
+            </div>
             <h3 className="font-display text-2xl font-bold text-[#E3A21A]">{t.brandName}</h3>
-            <p className="text-sm text-[#F2E2B8] mt-2">{t.tagline}</p>
+            <p className="text-sm text-[#F2E2B8] mt-1.5">{t.tagline}</p>
             <p className="text-xs text-[#FFF6DE]/75 mt-3 leading-relaxed">
               {settings?.address || '85, E Masi St, Kamarajar Salai, Madurai Main, Madurai, Tamil Nadu 625001'}
             </p>
@@ -721,14 +672,18 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
             <ul className="space-y-2 text-sm text-[#FFF6DE]/85">
               <li><button type="button" onClick={() => navigate('/about')} className="hover:underline cursor-pointer">About Us</button></li>
               <li><button type="button" onClick={() => navigate('/our-process')} className="hover:underline cursor-pointer">Our Chekku Process</button></li>
+              <li><button type="button" onClick={() => navigate('/compare')} className="hover:underline cursor-pointer">Chekku vs Refined Oil</button></li>
               <li><button type="button" onClick={() => navigate('/track')} className="hover:underline cursor-pointer">Track Order</button></li>
               <li><button type="button" onClick={() => navigate('/contact')} className="hover:underline cursor-pointer">Contact & FAQ</button></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="font-semibold text-sm text-[#E3A21A] mb-3">Compliance & App</h4>
+            <h4 className="font-semibold text-sm text-[#E3A21A] mb-3">Delivery Hubs & Compliance</h4>
             <ul className="space-y-2 text-sm text-[#FFF6DE]/85">
+              <li><button type="button" onClick={() => navigate('/oils/wood-pressed-groundnut-oil-madurai')} className="hover:underline cursor-pointer">Madurai Chekku Oils</button></li>
+              <li><button type="button" onClick={() => navigate('/oils/cold-pressed-groundnut-oil-chennai')} className="hover:underline cursor-pointer">Chennai Delivery</button></li>
+              <li><button type="button" onClick={() => navigate('/oils/cold-pressed-sesame-oil-coimbatore')} className="hover:underline cursor-pointer">Coimbatore Delivery</button></li>
               <li><button type="button" onClick={() => navigate('/policies')} className="hover:underline cursor-pointer">Shipping, Returns & DPDP Privacy</button></li>
               <li><button type="button" onClick={() => navigate('/admin')} className="hover:underline cursor-pointer">Admin Panel</button></li>
             </ul>
@@ -789,11 +744,7 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                 {cartBreakdown ? formatINR(cartBreakdown.totalPaise) : ''}
               </div>
               <div className="text-[10px] text-[#DDEBCB] truncate">
-                {isMaduraiPincode(deliveryPincode)
-                  ? 'Madurai FREE Delivery'
-                  : cartBreakdown && cartBreakdown.freeDeliveryRemainingPaise <= 0
-                    ? 'FREE Delivery Unlocked'
-                    : 'Tap to view cart'}
+                Direct WhatsApp Mill Order
               </div>
             </div>
           </button>
@@ -808,10 +759,11 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
             </button>
             <button
               type="button"
-              onClick={() => navigate('/checkout')}
-              className="min-h-[36px] px-3.5 rounded-xl bg-[#E3A21A] text-[#1D1B16] font-punch font-extrabold text-xs uppercase border border-[#1D1B16] shadow-[2px_2px_0_#1D1B16] cursor-pointer"
+              onClick={() => setCartDrawerOpen(true)}
+              className="min-h-[36px] px-3.5 rounded-xl bg-[#E3A21A] text-[#1D1B16] font-punch font-extrabold text-xs uppercase border border-[#1D1B16] shadow-[2px_2px_0_#1D1B16] inline-flex items-center gap-1 cursor-pointer"
             >
-              {lang === 'ta' ? 'வாங்க →' : 'Checkout →'}
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>{lang === 'ta' ? 'வாட்ஸ்அப் ஆர்டர்' : 'Order WhatsApp'}</span>
             </button>
           </div>
         </div>
@@ -953,7 +905,6 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
             { label: t.navBlog, path: '/blog' },
             { label: t.navTrack, path: '/track' },
             { label: 'Aura Drops Loyalty', path: '/aura-drops' },
-            { label: t.navAdmin, path: '/admin' },
           ].map((item, idx) => (
             <motion.button
               key={item.path}
@@ -1077,76 +1028,6 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
           </div>
         ) : (
           <div className="flex flex-col h-full gap-4">
-            {/* Live Pincode & Madurai FREE vs Delhivery Rate Calculator */}
-            {cartBreakdown && (
-              <div className="rounded-2xl bg-white p-3.5 border border-[#4B2E1A]/15 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#1D1B16]">Delivery Pincode &amp; Rate</span>
-                  <div className="flex items-center gap-1">
-                    {[
-                      { pin: '625001', label: 'Madurai (FREE)' },
-                      { pin: '600001', label: 'Chennai' },
-                      { pin: '560001', label: 'BLR' },
-                    ].map((preset) => (
-                      <button
-                        key={preset.pin}
-                        type="button"
-                        onClick={() => setDeliveryPincode(preset.pin)}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer border ${
-                          deliveryPincode === preset.pin
-                            ? 'bg-[#1F4D36] text-[#FFF6DE] border-[#1F4D36]'
-                            : 'bg-[#FFF6DE] text-[#4B2E1A] border-[#4B2E1A]/20'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={deliveryPincode}
-                    onChange={(e) => setDeliveryPincode(e.target.value)}
-                    placeholder="Enter 6-digit pincode (e.g. 625001)"
-                    aria-label="Delivery pincode"
-                    className="w-28 min-h-[34px] px-3 rounded-xl bg-[#FFF6DE] border border-[#4B2E1A]/25 font-mono text-xs font-bold"
-                  />
-                  <div className="flex-1 text-xs">
-                    {isMaduraiPincode(deliveryPincode) ? (
-                      <span className="inline-flex items-center gap-1 font-bold text-[#1F4D36]">
-                        <Check className="w-3.5 h-3.5" /> Inside Madurai ({deliveryPincode}) — FREE Delivery (₹0 · 1 Day)
-                      </span>
-                    ) : (
-                      <span className="font-semibold text-[#4B2E1A]">
-                        Outside Madurai · Delhivery Surface:{' '}
-                        <strong className="text-[#1F4D36]">
-                          {cartBreakdown.shippingPaise === 0 ? 'FREE' : formatINR(cartBreakdown.shippingPaise)}
-                        </strong>{' '}
-                        <span className="text-[10px] text-[#4B2E1A]/70">({cartBreakdown.billableWeightGrams || 500}g)</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {!isMaduraiPincode(deliveryPincode) && (
-                  <div>
-                    <p className="text-[11px] font-semibold text-[#1F4D36] mb-1.5">
-                      {cartBreakdown.freeDeliveryRemainingPaise === 0
-                        ? t.freeDeliveryUnlocked
-                        : t.freeDeliveryProgress.replace('{amount}', formatINR(cartBreakdown.freeDeliveryRemainingPaise))}
-                    </p>
-                    <div className="h-2 w-full rounded-full bg-[#F2E2B8] overflow-hidden">
-                      <div
-                        className="h-full bg-[#1F4D36] transition-all duration-300"
-                        style={{ width: `${freeProgressPct}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Line Items */}
             <div className="space-y-3 flex-1">
               {cart.map((line) => {
@@ -1234,39 +1115,32 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
               </div>
             )}
 
-            {/* Summary & Sticky Checkout */}
+            {/* Summary & Direct Cart -> WhatsApp + Supabase + Admin Order */}
             {cartBreakdown && (
-              <div className="pt-3 border-t border-[#4B2E1A]/15 space-y-2 bg-[#FFF6DE]">
-                {cartBreakdown.comboDiscountPaise > 0 && (
-                  <div className="flex justify-between text-xs text-[#1F4D36] font-semibold">
-                    <span>{cartBreakdown.appliedComboLabel}</span>
-                    <span>-{formatINR(cartBreakdown.comboDiscountPaise)}</span>
+              <div className="pt-3 border-t border-[#4B2E1A]/15 space-y-3 bg-[#FFF6DE]">
+                <div className="space-y-1.5">
+                  {cartBreakdown.comboDiscountPaise > 0 && (
+                    <div className="flex justify-between text-xs text-[#1F4D36] font-semibold">
+                      <span>{cartBreakdown.appliedComboLabel}</span>
+                      <span>-{formatINR(cartBreakdown.comboDiscountPaise)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-xs text-[#4B2E1A]">
+                    <span>Delivery</span>
+                    <span className="font-bold text-[#1F4D36]">Direct via WhatsApp</span>
                   </div>
-                )}
-                <div className="flex justify-between text-xs text-[#4B2E1A]">
-                  <span>
-                    {cartBreakdown.isInsideMadurai
-                      ? `Madurai Local Mill Delivery (${deliveryPincode})`
-                      : `Delhivery Surface (${deliveryPincode})`}
-                  </span>
-                  <span className="font-bold text-[#1F4D36]">
-                    {cartBreakdown.shippingPaise === 0 ? 'FREE (₹0)' : formatINR(cartBreakdown.shippingPaise)}
-                  </span>
+                  <div className="flex justify-between text-base font-bold">
+                    <span>Total (incl. GST)</span>
+                    <span className="tabular-nums">{formatINR(cartBreakdown.totalPaise)}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between text-base font-bold">
-                  <span>Total (incl. Shipping &amp; GST)</span>
-                  <span className="tabular-nums">{formatINR(cartBreakdown.totalPaise)}</span>
-                </div>
-                <Button
-                  size="lg"
-                  className="w-full"
-                  onClick={() => {
-                    setCartDrawerOpen(false);
-                    navigate('/checkout');
-                  }}
-                >
-                  {t.checkout} →
-                </Button>
+
+                <CartDirectOrderPanel
+                  mode="drawer"
+                  totalPaise={cartBreakdown.totalPaise}
+                  shippingPaise={0}
+                  onOrderSuccess={() => setCartDrawerOpen(false)}
+                />
               </div>
             )}
           </div>
@@ -1394,294 +1268,77 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
         </div>
       </Modal>
 
-      {/* Real-Time Firebase Authentication Modal (Phone SMS · Email/Password · Google) */}
+      {/* Google-Only Customer Sign-In Modal */}
       <Modal
         open={loginGateOpen && !customer}
         onClose={() => {
           sessionStorage.setItem('aura_login_gate_dismissed', '1');
+          setGateErr('');
           setLoginGateOpen(false);
         }}
         title="Sign In to Aura Chekku Oil Mill"
         maxWidth="max-w-md"
       >
-        <div className="flex flex-col items-center text-center gap-3.5">
-          <div className="flex items-center gap-3 w-full text-left bg-[#FFF6DE] p-3 rounded-2xl border border-[#4B2E1A]/15">
-            <OilDropMascot expression="happy" size={56} />
+        <div className="flex flex-col items-center text-center gap-4">
+          <div className="flex items-center gap-3 w-full text-left bg-[#FFF6DE] p-3.5 rounded-2xl border border-[#4B2E1A]/15">
+            <div className="w-16 h-14 rounded-xl bg-[#F6F3EC] border border-[#4B2E1A]/20 overflow-hidden shrink-0">
+              <img
+                src="/assets/aistudio/auratm_16afcc77.jpg"
+                alt="Aura Chekku Oil Mill Logo"
+                className="w-full h-full object-cover scale-[1.38]"
+              />
+            </div>
             <div className="space-y-0.5">
               <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DDEBCB] text-[#1F4D36] text-[10px] font-bold">
-                <ShieldCheck className="w-3 h-3" /> Real-Time Firebase Auth
+                <ShieldCheck className="w-3 h-3" /> Real-Time Cloud Account
               </div>
-              <h3 className="font-display text-base font-bold text-[#1D1B16]">Phone SMS, Email or Google</h3>
+              <h3 className="font-display text-base font-bold text-[#1D1B16]">Sign in with Google</h3>
               <p className="text-[11px] text-[#4B2E1A]/85 leading-snug">
-                Track live Delhivery AWB shipments, save addresses &amp; unlock FREE Madurai delivery.
+                Sign in or create your account in one tap. Your cart, orders &amp; saved addresses sync live across every device.
               </p>
             </div>
           </div>
 
-          {/* 3-Method Switcher */}
-          <div className="w-full grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#FFF6DE] border border-[#4B2E1A]/20">
-            {[
-              { id: 'phone' as const, label: '+91 Phone SMS' },
-              { id: 'email' as const, label: 'Email & Pass' },
-              { id: 'google' as const, label: 'Google' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setGateMethod(tab.id)}
-                className={`py-2 px-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                  gateMethod === tab.id
-                    ? 'bg-[#1F4D36] text-[#FFF6DE] shadow-sm'
-                    : 'text-[#4B2E1A] hover:bg-[#F2E2B8]/60'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* TAB 1: Real-Time Firebase Phone SMS OTP */}
-          {gateMethod === 'phone' && (
-            <div className="w-full rounded-2xl bg-white border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] p-4 text-left space-y-3">
-              {!gateOtpSent ? (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    setGateBusy(true);
-                    try {
-                      const res = await sendPhoneOtp(gatePhone, 'firebase-recaptcha-modal-container');
-                      setGateConfirmResult(res.confirmationResult);
-                      setGateOtpSent(true);
-                      setGateOtpCode('');
-                    } catch {
-                      // Toast is already displayed by StoreContext
-                    } finally {
-                      setGateBusy(false);
-                    }
-                  }}
-                  className="space-y-2.5"
-                >
-                  <div>
-                    <label className="text-[11px] font-bold text-[#4B2E1A]">Your Name (optional)</label>
-                    <input
-                      type="text"
-                      value={gatePhoneName}
-                      onChange={(e) => setGatePhoneName(e.target.value)}
-                      placeholder="e.g. Karthik Sundaram"
-                      className="mt-1 w-full h-10 px-3 rounded-xl border border-[#4B2E1A]/30 bg-[#FFF6DE]/40 text-xs font-medium focus:outline-none focus:border-[#1F4D36]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-[#4B2E1A]">Mobile Number (+91 SMS Verification)</label>
-                    <div className="flex mt-1">
-                      <span className="inline-flex items-center px-3 rounded-l-xl bg-[#F2E2B8] border border-r-0 border-[#4B2E1A]/30 text-xs font-bold">
-                        +91
-                      </span>
-                      <input
-                        type="tel"
-                        required
-                        value={gatePhone}
-                        onChange={(e) => setGatePhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                        placeholder="98765 43210"
-                        className="w-full h-10 px-3 rounded-r-xl border border-[#4B2E1A]/30 bg-white text-xs font-mono-num focus:outline-none focus:border-[#1F4D36]"
-                      />
-                    </div>
-                  </div>
-                  <Button type="submit" size="sm" className="w-full" loading={gateBusy}>
-                    Send Real-Time SMS OTP →
-                  </Button>
-                </form>
-              ) : (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!gateConfirmResult) return;
-                    setGateBusy(true);
-                    try {
-                      await verifyPhoneOtp(gateConfirmResult, gateOtpCode, gatePhoneName.trim() || undefined);
-                      setGateOtpSent(false);
-                      setGateConfirmResult(null);
-                      setGateOtpCode('');
-                      setLoginGateOpen(false);
-                    } catch {
-                      // Toast is already displayed by StoreContext
-                    } finally {
-                      setGateBusy(false);
-                    }
-                  }}
-                  className="space-y-2.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#1F4D36]">SMS sent to +91 {gatePhone}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGateOtpSent(false);
-                        setGateConfirmResult(null);
-                        setGateOtpCode('');
-                      }}
-                      className="text-[11px] text-[#C7402D] font-bold underline cursor-pointer"
-                    >
-                      Change number
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    required
-                    value={gateOtpCode}
-                    onChange={(e) => setGateOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="Enter 6-digit SMS OTP"
-                    className="w-full h-11 px-3 rounded-xl border-2 border-[#1F4D36] bg-[#FFF6DE]/40 text-center font-mono-num font-bold text-base tracking-[0.25em]"
-                  />
-                  <Button type="submit" size="sm" className="w-full" loading={gateBusy}>
-                    Verify SMS &amp; Sign In →
-                  </Button>
-                </form>
-              )}
-              <div id="firebase-recaptcha-modal-container" className="flex justify-center" />
-            </div>
-          )}
-
-          {/* TAB 2: Real-Time Firebase Email & Password */}
-          {gateMethod === 'email' && (
-            <div className="w-full rounded-2xl bg-white border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] p-4 text-left space-y-2.5">
-              <div className="flex items-center gap-1.5 border-b border-[#4B2E1A]/15 pb-2">
-                {(['signin', 'signup', 'reset'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setGateEmailMode(m)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
-                      gateEmailMode === m ? 'bg-[#E3A21A] text-[#1D1B16]' : 'text-[#4B2E1A]/75 hover:bg-[#FFF6DE]'
-                    }`}
-                  >
-                    {m === 'signin' ? 'Sign In' : m === 'signup' ? 'Create Account' : 'Forgot Password'}
-                  </button>
-                ))}
-              </div>
-
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setGateBusy(true);
-                  try {
-                    if (gateEmailMode === 'reset') {
-                      await sendPasswordReset(gateEmail);
-                      setGateEmailMode('signin');
-                      return;
-                    }
-                    if (gateEmailMode === 'signup') {
-                      await signUpWithEmail({
-                        email: gateEmail,
-                        password: gatePassword,
-                        name: gateEmailName,
-                        phone: gateEmailPhone,
-                      });
-                      setLoginGateOpen(false);
-                    } else {
-                      await signInWithEmail(gateEmail, gatePassword);
-                      setLoginGateOpen(false);
-                    }
-                  } catch {
-                    // Toast is already displayed by StoreContext
-                  } finally {
-                    setGateBusy(false);
-                  }
-                }}
-                className="space-y-2"
-              >
-                {gateEmailMode === 'signup' && (
-                  <>
-                    <input
-                      type="text"
-                      required
-                      value={gateEmailName}
-                      onChange={(e) => setGateEmailName(e.target.value)}
-                      placeholder="Your Full Name"
-                      className="w-full h-10 px-3 rounded-xl border border-[#4B2E1A]/30 bg-[#FFF6DE]/40 text-xs font-medium"
-                    />
-                    <input
-                      type="tel"
-                      value={gateEmailPhone}
-                      onChange={(e) => setGateEmailPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      placeholder="10-digit Mobile Number (optional)"
-                      className="w-full h-10 px-3 rounded-xl border border-[#4B2E1A]/30 bg-[#FFF6DE]/40 text-xs font-mono-num"
-                    />
-                  </>
-                )}
-                <input
-                  type="email"
-                  required
-                  value={gateEmail}
-                  onChange={(e) => setGateEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full h-10 px-3 rounded-xl border border-[#4B2E1A]/30 bg-[#FFF6DE]/40 text-xs font-medium"
-                />
-                {gateEmailMode !== 'reset' && (
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={gatePassword}
-                    onChange={(e) => setGatePassword(e.target.value)}
-                    placeholder="Password (min 6 characters)"
-                    className="w-full h-10 px-3 rounded-xl border border-[#4B2E1A]/30 bg-[#FFF6DE]/40 text-xs font-medium"
-                  />
-                )}
-                <Button type="submit" size="sm" className="w-full" loading={gateBusy}>
-                  {gateEmailMode === 'signup'
-                    ? 'Create Account →'
-                    : gateEmailMode === 'reset'
-                    ? 'Send Password Reset Email →'
-                    : 'Sign In with Email →'}
-                </Button>
-              </form>
-            </div>
-          )}
-
-          {/* TAB 3: Real-Time Firebase Google Sign-In */}
-          {gateMethod === 'google' && (
-            <div className="w-full rounded-2xl bg-white border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] p-4 space-y-3">
-              <button
-                type="button"
-                onClick={async () => {
-                  setGateBusy(true);
-                  await signInWithGoogle();
-                  setGateBusy(false);
-                }}
-                disabled={gateBusy}
-                className="w-full min-h-[46px] px-4 rounded-xl bg-[#FFF6DE] hover:bg-[#F2E2B8] text-[#1D1B16] font-bold text-xs border-2 border-[#1D1B16] shadow-[2px_2px_0_#1D1B16] flex items-center justify-center gap-2.5 cursor-pointer"
-              >
-                <GoogleGIcon className="w-4 h-4" />
-                <span>{gateBusy ? 'Connecting to Google...' : 'Continue with Google Popup'}</span>
-              </button>
-              <p className="text-[11px] text-[#4B2E1A]/75">
-                Uses official Firebase Google OAuth popup authentication.
-              </p>
-            </div>
-          )}
-
-          <div className="w-full flex items-center justify-between gap-2 pt-1">
-            <Button
-              variant="secondary"
-              size="sm"
-              className="flex-1"
-              onClick={() => {
-                sessionStorage.setItem('aura_login_gate_dismissed', '1');
+          <button
+            type="button"
+            disabled={gateBusy}
+            onClick={async () => {
+              setGateErr('');
+              setGateBusy(true);
+              try {
+                await signInWithGoogle();
                 setLoginGateOpen(false);
-                navigate('/login');
-              }}
-            >
-              Open Full Sign-In Page
-            </Button>
+              } catch (err) {
+                setGateErr(err instanceof Error ? err.message : 'Google sign-in failed. Please try again.');
+              } finally {
+                setGateBusy(false);
+              }
+            }}
+            className="w-full min-h-[48px] px-4 rounded-2xl bg-white border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] hover:bg-[#FFF6DE] active:translate-y-0.5 transition flex items-center justify-center gap-2.5 text-sm font-bold text-[#1D1B16] disabled:opacity-60 cursor-pointer"
+          >
+            <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+            </svg>
+            <span>{gateBusy ? 'Signing in with Google...' : 'Continue with Google'}</span>
+          </button>
+
+          {gateErr && (
+            <div className="w-full rounded-xl bg-[#C7402D]/10 border border-[#C7402D]/30 p-3 text-xs font-semibold text-[#C7402D]">
+              {gateErr}
+            </div>
+          )}
+
+          <div className="w-full flex items-center justify-center pt-1">
             <Button
               variant="ghost"
               size="sm"
-              className="flex-1"
+              className="w-full"
               onClick={() => {
                 sessionStorage.setItem('aura_login_gate_dismissed', '1');
+                setGateErr('');
                 setLoginGateOpen(false);
               }}
             >

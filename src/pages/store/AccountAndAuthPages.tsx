@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Check,
@@ -14,73 +13,21 @@ import {
   Shield,
   Sparkles,
   Trash2,
-  Truck,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { formatINR } from '../../shared/businessRules';
-import { isMaduraiPincode } from '../../shared/delhiveryRates';
-import { playGentleChime, shakeAnimation } from '../../design-system/motion';
+import { playGentleChime } from '../../design-system/motion';
 import type { Address, Order, ReturnClaim, Subscription } from '../../shared/types';
 import { OilDropMascot } from '../../components/Mascot';
 import { SeedBurst } from '../../components/SignatureAnimations';
+import { LoyaltyPointsTracker } from '../../components/LoyaltyPointsTracker';
 import { Button, Chip, EmptyState, Input, Modal } from '../../components/UI';
 
-const GoogleGIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
-  <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      fill="#4285F4"
-      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-    />
-    <path
-      fill="#34A853"
-      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-    />
-    <path
-      fill="#FBBC05"
-      d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-    />
-    <path
-      fill="#EA4335"
-      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-    />
-  </svg>
-);
-
-/* ==================== LOGIN PAGE (REAL-TIME FIREBASE PHONE + EMAIL/PASSWORD + GOOGLE) ==================== */
+/* ==================== LOGIN PAGE (GOOGLE-ONLY REAL-TIME AUTH) ==================== */
 export const LoginPage: React.FC = () => {
-  const {
-    customer,
-    signInWithGoogle,
-    signInWithEmail,
-    signUpWithEmail,
-    sendPasswordReset,
-    sendPhoneOtp,
-    verifyPhoneOtp,
-    navigate,
-  } = useStore();
-
-  const [authTab, setAuthTab] = useState<'phone' | 'email'>('phone');
-  const [emailMode, setEmailMode] = useState<'signin' | 'signup' | 'reset'>('signin');
-
-  // Phone Auth state
-  const [phone, setPhone] = useState('');
-  const [name, setName] = useState('');
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
-  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
-  const [resendSec, setResendSec] = useState(0);
-  const [confirmationResult, setConfirmationResult] = useState<Awaited<ReturnType<typeof sendPhoneOtp>>['confirmationResult'] | null>(null);
-  const [sentPhoneLabel, setSentPhoneLabel] = useState('');
-
-  // Email/Password Auth state
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [emailName, setEmailName] = useState('');
-  const [emailPhone, setEmailPhone] = useState('');
-
+  const { customer, signInWithGoogle, navigate } = useStore();
   const [authBusy, setAuthBusy] = useState(false);
   const [authErr, setAuthErr] = useState('');
-  const [resetSentMsg, setResetSentMsg] = useState('');
-  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
     if (customer) {
@@ -88,370 +35,66 @@ export const LoginPage: React.FC = () => {
     }
   }, [customer, navigate]);
 
-  useEffect(() => {
-    if (resendSec <= 0) return;
-    const t = setInterval(() => setResendSec((s) => s - 1), 1000);
-    return () => clearInterval(t);
-  }, [resendSec]);
-
-  const handleGoogleLogin = async () => {
+  const handleGoogleSignIn = async () => {
     setAuthErr('');
     setAuthBusy(true);
     try {
       await signInWithGoogle();
       navigate('/account');
-    } catch (e) {
-      setAuthErr(e instanceof Error ? e.message : 'Google sign-in failed.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleSendPhoneOtp = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    setAuthErr('');
-    setAuthBusy(true);
-    try {
-      const res = await sendPhoneOtp(phone, 'login-recaptcha-container');
-      setConfirmationResult(res.confirmationResult);
-      setSentPhoneLabel(res.e164Phone);
-      setOtpDigits(['', '', '', '', '', '']);
-      setStep('otp');
-      setResendSec(30);
-      setTimeout(() => inputRefs.current[0]?.focus(), 60);
     } catch (err) {
-      setAuthErr(err instanceof Error ? err.message : 'Unable to send SMS code.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleVerifyPhoneOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthErr('');
-    const code = otpDigits.join('').trim();
-    if (code.length !== 6) {
-      setAuthErr('Please enter the 6-digit SMS verification code.');
-      return;
-    }
-    if (!confirmationResult) {
-      setAuthErr('Session expired. Please request a new SMS OTP.');
-      setStep('phone');
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      await verifyPhoneOtp(confirmationResult, code, name);
-      navigate('/account');
-    } catch (err) {
-      setAuthErr(err instanceof Error ? err.message : 'Invalid verification code.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleEmailAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthErr('');
-    setResetSentMsg('');
-    setAuthBusy(true);
-    try {
-      if (emailMode === 'reset') {
-        await sendPasswordReset(email);
-        setResetSentMsg(`Password reset email sent to ${email.trim()}. Check your inbox.`);
-      } else if (emailMode === 'signup') {
-        if (password.length < 6) {
-          throw new Error('Password must be at least 6 characters.');
-        }
-        await signUpWithEmail({
-          email,
-          password,
-          name: emailName || email.split('@')[0] || 'Aura Customer',
-          phone: emailPhone || undefined,
-        });
-        navigate('/account');
-      } else {
-        await signInWithEmail(email, password);
-        navigate('/account');
-      }
-    } catch (err) {
-      setAuthErr(err instanceof Error ? err.message : 'Authentication failed.');
+      setAuthErr(err instanceof Error ? err.message : 'Google sign-in failed. Please try again.');
     } finally {
       setAuthBusy(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-8 sm:py-12">
-      <div className="rounded-[24px] bg-white p-5 sm:p-7 border border-[#4B2E1A]/15 elevation-2 space-y-5">
+    <div className="max-w-md mx-auto px-4 py-10 sm:py-16">
+      <div className="rounded-[24px] bg-white p-6 sm:p-8 border border-[#4B2E1A]/15 elevation-2 space-y-6">
         <div className="flex flex-col items-center text-center">
-          <OilDropMascot expression="happy" size={80} />
-          <h1 className="font-display text-2xl font-bold mt-2">Sign in to Aura Chekku</h1>
-          <p className="text-xs text-[#4B2E1A]/80 mt-1">
-            Real-time Firebase Authentication via Mobile SMS OTP, Email &amp; Password, or Google. Enjoy FREE local delivery inside Madurai (625xxx).
-          </p>
-        </div>
-
-        {/* Method Tabs: Mobile Phone SMS vs Email & Password */}
-        <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#FFF6DE] border border-[#4B2E1A]/15">
-          <button
-            type="button"
-            onClick={() => {
-              setAuthTab('phone');
-              setAuthErr('');
-            }}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
-              authTab === 'phone'
-                ? 'bg-[#1F4D36] text-[#FFF6DE] shadow-sm'
-                : 'text-[#4B2E1A] hover:bg-[#F2E2B8]/60'
-            }`}
-          >
-            +91 Phone SMS
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAuthTab('email');
-              setAuthErr('');
-            }}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
-              authTab === 'email'
-                ? 'bg-[#1F4D36] text-[#FFF6DE] shadow-sm'
-                : 'text-[#4B2E1A] hover:bg-[#F2E2B8]/60'
-            }`}
-          >
-            Email &amp; Password
-          </button>
-        </div>
-
-        {authTab === 'phone' ? (
-          step === 'phone' ? (
-            <form onSubmit={handleSendPhoneOtp} className="space-y-4">
-              <Input
-                label="Indian Mobile Number (+91)"
-                type="tel"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91 98765 43210"
-              />
-              <Input
-                label="Your Full Name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Karthik Raja"
-              />
-              <div id="login-recaptcha-container" />
-              {authErr && (
-                <div className="rounded-xl bg-[#C7402D]/10 border border-[#C7402D]/30 p-3 text-xs font-semibold text-[#C7402D]">
-                  {authErr}
-                </div>
-              )}
-              <Button type="submit" size="lg" className="w-full" disabled={authBusy}>
-                {authBusy ? 'Sending SMS via Firebase...' : 'Send 6-Digit SMS OTP →'}
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
-              <p className="text-xs text-center text-[#4B2E1A]">
-                Enter the 6-digit SMS verification code sent to <strong>{sentPhoneLabel || phone}</strong>
-              </p>
-              <motion.div animate={authErr ? shakeAnimation : undefined} className="flex justify-center gap-2">
-                {otpDigits.map((d, idx) => (
-                  <input
-                    key={idx}
-                    ref={(el) => {
-                      inputRefs.current[idx] = el;
-                    }}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={d}
-                    aria-label={`OTP digit ${idx + 1}`}
-                    onChange={(e) => {
-                      const val = e.target.value.replace(/\D/g, '');
-                      const next = [...otpDigits];
-                      next[idx] = val;
-                      setOtpDigits(next);
-                      if (val && idx < 5) inputRefs.current[idx + 1]?.focus();
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Backspace' && !otpDigits[idx] && idx > 0) {
-                        inputRefs.current[idx - 1]?.focus();
-                      }
-                    }}
-                    onPaste={(e) => {
-                      const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-                      if (pasted.length > 1) {
-                        e.preventDefault();
-                        const next = ['', '', '', '', '', ''];
-                        for (let i = 0; i < pasted.length; i++) next[i] = pasted[i];
-                        setOtpDigits(next);
-                        inputRefs.current[Math.min(5, pasted.length - 1)]?.focus();
-                      }
-                    }}
-                    className="w-11 h-12 rounded-xl border-2 border-[#4B2E1A]/25 text-center font-mono text-lg font-bold bg-[#FFF6DE] focus:border-[#E3A21A] focus:outline-none"
-                  />
-                ))}
-              </motion.div>
-              {authErr && <p className="text-xs text-center font-semibold text-[#C7402D]">{authErr}</p>}
-              <Button type="submit" size="lg" className="w-full" disabled={authBusy}>
-                {authBusy ? 'Verifying SMS OTP...' : 'Verify & Sign In'}
-              </Button>
-              <div className="flex items-center justify-between text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep('phone');
-                    setAuthErr('');
-                  }}
-                  className="underline cursor-pointer"
-                >
-                  Change phone number
-                </button>
-                <button
-                  type="button"
-                  disabled={resendSec > 0 || authBusy}
-                  onClick={() => handleSendPhoneOtp()}
-                  className="font-semibold text-[#1F4D36] disabled:opacity-50 cursor-pointer"
-                >
-                  {resendSec > 0 ? `Resend in ${resendSec}s` : 'Resend SMS OTP'}
-                </button>
-              </div>
-            </form>
-          )
-        ) : (
-          <form onSubmit={handleEmailAuth} className="space-y-4">
-            <div className="flex items-center justify-between text-xs border-b border-[#4B2E1A]/10 pb-2">
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmailMode('signin');
-                    setAuthErr('');
-                    setResetSentMsg('');
-                  }}
-                  className={`font-bold cursor-pointer ${
-                    emailMode === 'signin' ? 'text-[#1F4D36] underline' : 'text-[#4B2E1A]/60'
-                  }`}
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmailMode('signup');
-                    setAuthErr('');
-                    setResetSentMsg('');
-                  }}
-                  className={`font-bold cursor-pointer ${
-                    emailMode === 'signup' ? 'text-[#1F4D36] underline' : 'text-[#4B2E1A]/60'
-                  }`}
-                >
-                  Create Account
-                </button>
-              </div>
-              {emailMode !== 'reset' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmailMode('reset');
-                    setAuthErr('');
-                    setResetSentMsg('');
-                  }}
-                  className="text-[#4B2E1A]/75 hover:text-[#1D1B16] underline cursor-pointer"
-                >
-                  Forgot password?
-                </button>
-              )}
-            </div>
-
-            {emailMode === 'signup' && (
-              <>
-                <Input
-                  label="Your Full Name"
-                  required
-                  value={emailName}
-                  onChange={(e) => setEmailName(e.target.value)}
-                  placeholder="Siva Sanjith"
-                />
-                <Input
-                  label="Mobile Number (+91, Optional)"
-                  type="tel"
-                  value={emailPhone}
-                  onChange={(e) => setEmailPhone(e.target.value)}
-                  placeholder="+91 98765 43210"
-                />
-              </>
-            )}
-
-            <Input
-              label="Email Address"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+          <div className="w-44 h-28 rounded-2xl bg-[#F6F3EC] border border-[#4B2E1A]/15 overflow-hidden shadow-sm">
+            <img
+              src="/assets/aistudio/auratm_16afcc77.jpg"
+              alt="Aura Chekku Oil Mill Logo"
+              className="w-full h-full object-cover scale-[1.32]"
             />
-
-            {emailMode !== 'reset' && (
-              <Input
-                label="Password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
-              />
-            )}
-
-            {authErr && (
-              <div className="rounded-xl bg-[#C7402D]/10 border border-[#C7402D]/30 p-3 text-xs font-semibold text-[#C7402D]">
-                {authErr}
-              </div>
-            )}
-            {resetSentMsg && (
-              <div className="rounded-xl bg-[#DDEBCB] border border-[#1F4D36]/30 p-3 text-xs font-semibold text-[#1F4D36]">
-                {resetSentMsg}
-              </div>
-            )}
-
-            <Button type="submit" size="lg" className="w-full" disabled={authBusy}>
-              {authBusy
-                ? 'Please wait...'
-                : emailMode === 'signup'
-                  ? 'Create Account & Claim 50 Drops →'
-                  : emailMode === 'reset'
-                    ? 'Send Password Reset Email →'
-                    : 'Sign In with Email →'}
-            </Button>
-          </form>
-        )}
-
-        <div className="relative flex items-center py-1">
-          <div className="flex-grow border-t border-[#4B2E1A]/15" />
-          <span className="shrink-0 mx-3 text-[10px] font-bold uppercase tracking-wider text-[#4B2E1A]/60">
-            Or continue with Google
-          </span>
-          <div className="flex-grow border-t border-[#4B2E1A]/15" />
+          </div>
+          <h1 className="font-display text-2xl font-bold mt-3">Sign in to Aura Chekku</h1>
+          <p className="text-xs text-[#4B2E1A]/80 mt-1.5 leading-relaxed">
+            Sign in or create your account in one tap with Google. Your cart, addresses &amp; orders sync live in real time across devices.
+          </p>
         </div>
 
         <button
           type="button"
           disabled={authBusy}
-          onClick={handleGoogleLogin}
-          className="w-full min-h-[48px] px-5 rounded-2xl bg-white hover:bg-[#FFF6DE] text-[#1D1B16] font-bold text-sm border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] active:translate-y-0.5 transition flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60"
+          onClick={handleGoogleSignIn}
+          className="w-full min-h-[50px] px-5 rounded-2xl bg-white border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] hover:bg-[#FFF6DE] active:translate-y-0.5 transition flex items-center justify-center gap-3 text-sm font-bold text-[#1D1B16] disabled:opacity-60 cursor-pointer"
         >
-          <GoogleGIcon className="w-5 h-5" />
-          <span>Continue with Google</span>
+          <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+          </svg>
+          <span>{authBusy ? 'Signing in with Google...' : 'Continue with Google'}</span>
         </button>
 
-        <div className="rounded-2xl bg-[#FFF6DE]/75 border border-[#4B2E1A]/15 p-3 text-[11px] text-[#4B2E1A] space-y-1">
+        {authErr && (
+          <div className="rounded-xl bg-[#C7402D]/10 border border-[#C7402D]/30 p-3 text-xs font-semibold text-[#C7402D] text-center">
+            {authErr}
+          </div>
+        )}
+
+        <div className="rounded-2xl bg-[#FFF6DE]/75 border border-[#4B2E1A]/15 p-3.5 text-[11px] text-[#4B2E1A] space-y-1.5">
           <div className="flex items-center gap-1.5 font-semibold text-[#1F4D36]">
-            <Check className="w-3.5 h-3.5 shrink-0" /> Inside Madurai (625xxx): FREE Local Mill Delivery (₹0)
+            <Check className="w-3.5 h-3.5 shrink-0" /> One-tap Google sign-in &amp; automatic account setup
           </div>
           <div className="flex items-center gap-1.5 font-semibold">
-            <Truck className="w-3.5 h-3.5 text-[#1F4D36] shrink-0" /> Outside Madurai: Live Delhivery Business Shipment Rates
+            <Check className="w-3.5 h-3.5 text-[#1F4D36] shrink-0" /> Order directly from cart to WhatsApp &amp; Aura Mill
+          </div>
+          <div className="flex items-center gap-1.5 font-semibold">
+            <Check className="w-3.5 h-3.5 text-[#1F4D36] shrink-0" /> Live order history &amp; 1-click GST invoice access
           </div>
         </div>
       </div>
@@ -464,11 +107,12 @@ export const AccountPage: React.FC = () => {
   const {
     customer,
     setCustomer,
-    firebaseUser,
     signInWithGoogle,
+    authFetch,
     signOutCustomer,
     customerOrders,
     products,
+    settings,
     wishlist,
     toggleWishlist,
     addToCart,
@@ -476,6 +120,7 @@ export const AccountPage: React.FC = () => {
     pushToast,
     navigate,
   } = useStore();
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   const [tab, setTab] = useState<'overview' | 'orders' | 'subs' | 'addresses' | 'drops' | 'wishlist' | 'claims' | 'privacy'>('overview');
   const [accountOrders, setAccountOrders] = useState<Order[]>([]);
@@ -493,19 +138,56 @@ export const AccountPage: React.FC = () => {
   // Pause-first Retention Dialog on Cancel Subscription
   const [cancelSubTarget, setCancelSubTarget] = useState<Subscription | null>(null);
 
+  const [refreshingAccount, setRefreshingAccount] = useState(false);
+
+  const loadAccountFromServer = async (showToast = false) => {
+    if (!customer?.id) return;
+    setRefreshingAccount(true);
+    try {
+      const params = new URLSearchParams();
+      if (customer.uid) params.set('uid', customer.uid);
+      if (customer.email) params.set('email', customer.email);
+      if (customer.phone) params.set('phone', customer.phone);
+      const r = await authFetch(`/api/v1/customers/${encodeURIComponent(customer.id)}/account?${params.toString()}`);
+      if (!r.ok) return;
+      const d = await r.json();
+      if (d.customer) {
+        setCustomer((prev) => {
+          if (!prev) return d.customer;
+          if (
+            prev.id === d.customer.id &&
+            prev.totalOrders === d.customer.totalOrders &&
+            prev.totalSpentPaise === d.customer.totalSpentPaise &&
+            prev.auraPoints === d.customer.auraPoints &&
+            prev.walletPaise === d.customer.walletPaise &&
+            prev.phone === d.customer.phone &&
+            prev.email === d.customer.email &&
+            prev.name === d.customer.name
+          ) {
+            return prev;
+          }
+          return d.customer;
+        });
+      }
+      setAccountOrders(d.orders || []);
+      setAddresses(d.addresses || []);
+      setSubs(d.subscriptions || []);
+      setClaims(d.claims || []);
+      if (showToast) {
+        pushToast('success', `Synced ${(d.orders || []).length} order(s) & ${(d.addresses || []).length} address(es) from database.`);
+      }
+    } catch {
+      if (showToast) pushToast('error', 'Unable to refresh account right now.');
+    } finally {
+      setRefreshingAccount(false);
+    }
+  };
+
   useEffect(() => {
     if (!customer?.id) return;
-    fetch(`/api/v1/customers/${customer.id}/account`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.customer && !customer) setCustomer(d.customer);
-        setAccountOrders(d.orders || []);
-        setAddresses(d.addresses || []);
-        setSubs(d.subscriptions || []);
-        setClaims(d.claims || []);
-      })
-      .catch(() => {});
-  }, [customer, setCustomer]);
+    loadAccountFromServer(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customer?.id, customer?.uid]);
 
   // Combine cached and SQL server account orders
   const orders = useMemo(() => {
@@ -524,9 +206,8 @@ export const AccountPage: React.FC = () => {
 
   const handleRedeem = async (points: number) => {
     if (!customer) return;
-    const res = await fetch(`/api/v1/customers/${customer.id}/redeem`, {
+    const res = await authFetch(`/api/v1/customers/${customer.id}/redeem`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ points }),
     });
     const d = await res.json();
@@ -542,9 +223,8 @@ export const AccountPage: React.FC = () => {
   };
 
   const updateSub = async (id: string, body: Record<string, unknown>) => {
-    const res = await fetch(`/api/v1/subscriptions/${id}`, {
+    const res = await authFetch(`/api/v1/subscriptions/${id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const d = await res.json();
@@ -557,9 +237,8 @@ export const AccountPage: React.FC = () => {
   const saveAddress = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customer) return;
-    const res = await fetch(`/api/v1/customers/${customer.id}/addresses`, {
+    const res = await authFetch(`/api/v1/customers/${customer.id}/addresses`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: customer.name,
         phone: customer.phone,
@@ -577,7 +256,7 @@ export const AccountPage: React.FC = () => {
       setNewLine1('');
       setNewCity('Madurai');
       setNewPin('625001');
-      pushToast('success', isMaduraiPincode(newPin, newCity) ? 'Madurai address saved — qualifies for FREE delivery!' : 'Address saved');
+      pushToast('success', 'Address saved');
     }
   };
 
@@ -593,29 +272,91 @@ export const AccountPage: React.FC = () => {
 
   if (!customer) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-14 space-y-4">
+      <div className="max-w-2xl mx-auto px-4 py-12 space-y-6">
         <div className="rounded-[24px] bg-white p-8 border border-[#4B2E1A]/15 text-center space-y-4 elevation-2">
           <div className="flex justify-center">
             <OilDropMascot expression="happy" size={88} />
           </div>
-          <h1 className="font-display text-2xl font-bold">Sign in with Google to view your Orders</h1>
+          <h1 className="font-display text-2xl font-bold">Sign in to view your Orders &amp; Saved Cart</h1>
           <p className="text-xs text-[#4B2E1A]/80 max-w-md mx-auto">
             See your live order status, download GST invoices, reorder in 1 click, and enjoy FREE local mill delivery inside Madurai (625xxx).
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
             <button
               type="button"
-              onClick={() => signInWithGoogle()}
-              className="min-h-[48px] px-6 rounded-2xl bg-white hover:bg-[#FFF6DE] text-[#1D1B16] font-bold text-sm border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] inline-flex items-center justify-center gap-2.5 cursor-pointer"
+              disabled={googleBusy}
+              onClick={async () => {
+                setGoogleBusy(true);
+                try {
+                  await signInWithGoogle();
+                } catch {
+                  // Toast shown by StoreContext
+                } finally {
+                  setGoogleBusy(false);
+                }
+              }}
+              className="min-h-[44px] px-5 rounded-2xl bg-white border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] hover:bg-[#FFF6DE] transition inline-flex items-center justify-center gap-2.5 text-sm font-bold text-[#1D1B16] disabled:opacity-60 cursor-pointer"
             >
-              <GoogleGIcon className="w-5 h-5" />
-              <span>Continue with Google</span>
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+              </svg>
+              <span>{googleBusy ? 'Signing in...' : 'Continue with Google'}</span>
             </button>
-            <Button variant="secondary" onClick={() => navigate('/login')}>
-              Sign in with +91 OTP
+            <Button variant="secondary" onClick={() => navigate('/track')}>
+              Track an Order
             </Button>
           </div>
         </div>
+
+        {orders.length > 0 && (
+          <>
+            <LoyaltyPointsTracker
+              orders={orders}
+              pointsPer10Rupees={settings?.pointsPer10Rupees}
+              pointValuePaise={settings?.pointValuePaise}
+              onBrowseShop={() => navigate('/shop')}
+            />
+            <div className="rounded-[24px] bg-white p-6 border border-[#4B2E1A]/15 space-y-3">
+              <h2 className="font-display text-lg font-bold">Recent Orders on This Device ({orders.length})</h2>
+            <div className="space-y-2.5">
+              {orders.slice(0, 5).map((o) => (
+                <div
+                  key={o.id}
+                  className="rounded-2xl bg-[#FFF6DE]/60 p-4 border border-[#4B2E1A]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-bold text-sm">{o.orderNumber}</span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#DDEBCB] text-[#1F4D36] text-[11px] font-bold uppercase">
+                        {o.status.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#4B2E1A]/85 mt-1">
+                      {o.items.map((i) => `${i.qty}× ${i.nameEn} (${i.sizeLabel})`).join(', ')} · <strong>{formatINR(o.totalPaise)}</strong>
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => navigate(`/track?order=${o.orderNumber}`)}>
+                      Track
+                    </Button>
+                    <a
+                      href={`/api/v1/orders/${o.id}/invoice`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#4B2E1A]/20 text-xs font-bold"
+                    >
+                      <FileText className="w-3.5 h-3.5" /> Invoice
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          </>
+        )}
       </div>
     );
   }
@@ -639,7 +380,7 @@ export const AccountPage: React.FC = () => {
               <span className="text-xs font-bold text-[#E3A21A]">{customer.group.toUpperCase()} MEMBER</span>
               {customer.email && (
                 <span className="px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">
-                  Google: {customer.email}
+                  {customer.email}
                 </span>
               )}
             </div>
@@ -691,6 +432,15 @@ export const AccountPage: React.FC = () => {
 
       {tab === 'overview' && (
         <div className="space-y-6">
+          <LoyaltyPointsTracker
+            orders={orders}
+            accountPoints={customer.auraPoints}
+            pointsPer10Rupees={settings?.pointsPer10Rupees}
+            pointValuePaise={settings?.pointValuePaise}
+            onOpenRedeem={() => setTab('drops')}
+            onBrowseShop={() => navigate('/shop')}
+          />
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div className="rounded-[24px] bg-white p-5 border border-[#4B2E1A]/15">
               <Package className="w-6 h-6 text-[#1F4D36]" />
@@ -726,15 +476,21 @@ export const AccountPage: React.FC = () => {
 
           {/* Immediately show customer's orders on Overview so signed-in users see their orders right away */}
           <div className="rounded-[24px] bg-white p-6 border border-[#4B2E1A]/15 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-xl font-bold">Your Orders ({orders.length})</h2>
-              <Button size="sm" variant="secondary" onClick={() => navigate('/shop')}>
-                + Order Fresh Oils
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="ghost" disabled={refreshingAccount} onClick={() => loadAccountFromServer(true)}>
+                  <RefreshCw className={`w-3.5 h-3.5 ${refreshingAccount ? 'animate-spin' : ''}`} />
+                  {refreshingAccount ? 'Syncing...' : 'Refresh'}
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => navigate('/shop')}>
+                  + Order Fresh Oils
+                </Button>
+              </div>
             </div>
             {orders.length === 0 ? (
               <p className="text-xs text-[#4B2E1A]/80">
-                No orders placed yet under this account. Inside Madurai (625xxx) gets FREE local mill delivery; outside Madurai ships via Delhivery Business Rate!
+                No orders placed yet under this account. Order fresh wood-pressed oils directly from your cart via WhatsApp!
               </p>
             ) : (
               <div className="space-y-3">
@@ -746,15 +502,9 @@ export const AccountPage: React.FC = () => {
                         <span className="px-2.5 py-0.5 rounded-full bg-[#DDEBCB] text-[#1F4D36] text-xs font-bold uppercase">
                           {o.status.replace(/_/g, ' ')}
                         </span>
-                        {o.isInsideMadurai || isMaduraiPincode(o.address.pincode, o.address.city) ? (
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#1F4D36] text-[#FFF6DE] text-[10px] font-bold">
-                            FREE Madurai Delivery
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#F2E2B8] text-[#4B2E1A] text-[10px] font-bold">
-                            {o.courierName || 'Delhivery'} ({formatINR(o.shippingPaise)})
-                          </span>
-                        )}
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#1F4D36] text-[#FFF6DE] text-[10px] font-bold">
+                          Direct Mill / WhatsApp
+                        </span>
                       </div>
                       <p className="text-xs text-[#4B2E1A]/85 mt-1">
                         {o.items.map((i) => `${i.qty}× ${i.nameEn} (${i.sizeLabel})`).join(', ')} · <strong>{formatINR(o.totalPaise)}</strong>
@@ -800,15 +550,9 @@ export const AccountPage: React.FC = () => {
                     <span className="px-2.5 py-0.5 rounded-full bg-[#DDEBCB] text-[#1F4D36] text-xs font-bold uppercase">
                       {o.status.replace(/_/g, ' ')}
                     </span>
-                    {o.isInsideMadurai || isMaduraiPincode(o.address.pincode, o.address.city) ? (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#1F4D36] text-[#FFF6DE] text-[10px] font-bold">
-                        Inside Madurai · FREE Delivery
-                      </span>
-                    ) : (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#F2E2B8] text-[#4B2E1A] text-[10px] font-bold">
-                        {o.courierName || 'Delhivery Surface'} · {formatINR(o.shippingPaise)}
-                      </span>
-                    )}
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#1F4D36] text-[#FFF6DE] text-[10px] font-bold">
+                      Direct Mill / WhatsApp
+                    </span>
                   </div>
                   <p className="text-xs text-[#4B2E1A]/80 mt-1">
                     {o.items.map((i) => `${i.qty}× ${i.nameEn} (${i.sizeLabel})`).join(', ')} · <strong>{formatINR(o.totalPaise)}</strong>
@@ -878,9 +622,6 @@ export const AccountPage: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-sm flex items-center gap-1.5"><MapPin className="w-4 h-4 text-[#1F4D36]" /> {a.name}</span>
                   <div className="flex items-center gap-1.5">
-                    {isMaduraiPincode(a.pincode, a.city) && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#DDEBCB] text-[#1F4D36] text-[10px] font-bold">Madurai FREE Delivery</span>
-                    )}
                     {a.isDefault && <span className="px-2.5 py-0.5 rounded-full bg-[#E3A21A] text-[11px] font-bold">Default</span>}
                   </div>
                 </div>
@@ -893,15 +634,24 @@ export const AccountPage: React.FC = () => {
       )}
 
       {tab === 'drops' && (
-        <div className="rounded-[24px] bg-white p-6 border border-[#4B2E1A]/15 space-y-5">
-          <h2 className="font-display text-2xl font-bold">Redeem Your {customer.auraPoints} Aura Drops</h2>
-          <p className="text-sm text-[#4B2E1A]">1 Aura Drop = ₹1 instant wallet balance usable at checkout.</p>
-          <div className="flex flex-wrap gap-3">
-            {[50, 100, 200].map((pts) => (
-              <Button key={pts} disabled={customer.auraPoints < pts} onClick={() => handleRedeem(pts)}>
-                Redeem {pts} Drops → {formatINR(pts * 100)} Wallet
-              </Button>
-            ))}
+        <div className="space-y-6">
+          <LoyaltyPointsTracker
+            orders={orders}
+            accountPoints={customer.auraPoints}
+            pointsPer10Rupees={settings?.pointsPer10Rupees}
+            pointValuePaise={settings?.pointValuePaise}
+            onBrowseShop={() => navigate('/shop')}
+          />
+          <div className="rounded-[24px] bg-white p-6 border border-[#4B2E1A]/15 space-y-5">
+            <h2 className="font-display text-2xl font-bold">Redeem Your {customer.auraPoints} Aura Drops</h2>
+            <p className="text-sm text-[#4B2E1A]">1 Aura Drop = ₹1 instant wallet balance usable at checkout.</p>
+            <div className="flex flex-wrap gap-3">
+              {[50, 100, 200].map((pts) => (
+                <Button key={pts} disabled={customer.auraPoints < pts} onClick={() => handleRedeem(pts)}>
+                  Redeem {pts} Drops → {formatINR(pts * 100)} Wallet
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
       )}

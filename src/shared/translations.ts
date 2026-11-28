@@ -1,4 +1,4 @@
-import type { Language } from './types';
+import type { Language } from './types.ts';
 
 export interface TranslationKeys {
   brandName: string;
@@ -143,7 +143,7 @@ export const translations: Record<Language, TranslationKeys> = {
     newsletterCheeky: 'No daily spam—only fresh press alerts and honest festive discounts.',
     subscribeBtn: 'Send me offers',
     subscribedSuccess: 'You are in! Watch WhatsApp.',
-    footerCourierNote: 'Delivered safely across India via Shiprocket, Delhivery, DTDC & India Post.',
+    footerCourierNote: 'Fresh wood-pressed oils packed safely and ordered directly from our Madurai mill via WhatsApp.',
     mobileHome: 'Home',
     mobileShop: 'Shop',
     mobileOffers: 'Offers',
@@ -226,7 +226,7 @@ export const translations: Record<Language, TranslationKeys> = {
     newsletterCheeky: 'தொல்லை தரும் செய்திகள் இல்லை—புதிய செக்கு ஆட்டல் & பண்டிகை தள்ளுபடி மட்டுமே.',
     subscribeBtn: 'சலுகைகள் பெறுக',
     subscribedSuccess: 'இணைந்துவிட்டீர்கள்! வாட்ஸ்அப்பை பாருங்கள்.',
-    footerCourierNote: 'Shiprocket, Delhivery, DTDC மற்றும் India Post மூலம் இந்தியா முழுவதும் பாதுகாப்பான டெலிவரி.',
+    footerCourierNote: 'மதுரை ஆரா செக்கு ஆலையிலிருந்து நேரடியாக வாட்ஸ்அப் மூலம் பாதுகாப்பான டெலிவரி.',
     mobileHome: 'முகப்பு',
     mobileShop: 'கடை',
     mobileOffers: 'சலுகை',

@@ -398,7 +398,7 @@ export const AdminProducts: React.FC = () => {
                 <Input label="SEO Title" value={editing.seoTitle} onChange={(e) => setEditing({ ...editing, seoTitle: e.target.value })} />
                 <Input label="SEO Description" value={editing.seoDescription} onChange={(e) => setEditing({ ...editing, seoDescription: e.target.value })} />
                 <div className="p-3.5 rounded-xl bg-[#FFF6DE]/50 border border-[#4B2E1A]/15">
-                  <div className="text-[11px] font-mono text-[#1F4D36]">aurachekku.in/product/{editing.slug}</div>
+                  <div className="text-[11px] font-mono text-[#1F4D36]">aurachekkuoilmill.in/product/{editing.slug}</div>
                   <div className="text-sm font-bold text-[#1a0dab] mt-0.5">{editing.seoTitle}</div>
                   <div className="text-xs text-[#4B2E1A] mt-0.5">{editing.seoDescription}</div>
                 </div>

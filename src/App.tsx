@@ -8,11 +8,13 @@ import { StoreLayout } from './components/StoreLayout';
 import { OilDropLoader } from './components/SignatureAnimations';
 import { ErrorState, ToastViewport } from './components/UI';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { SeoManager } from './components/SeoManager';
 
 import { HomePage } from './pages/store/HomePage';
 import { ProductDetailPage, ShopPage } from './pages/store/ShopAndProductPages';
 import { CheckoutPage, OrderSuccessPage, TrackOrderPage } from './pages/store/CheckoutAndTrackingPages';
 import { AccountPage, LoginPage } from './pages/store/AccountAndAuthPages';
+import { CompareOilsPage, ProgrammaticOilLandingPage } from './pages/store/SeoLandingPages';
 import {
   AboutPage,
   AuraDropsPage,
@@ -28,42 +30,64 @@ import {
 } from './pages/store/ContentAndLabPages';
 
 import { AdminProvider, useAdmin } from './pages/admin/AdminContext';
+import { AdminLoginGate } from './pages/admin/AdminLoginGate';
 import { AdminShell } from './pages/admin/AdminShell';
-import {
-  AdminDashboard,
-  AdminOrders,
-  AdminOwnerPhoneView,
-  AdminPackingStation,
-} from './pages/admin/AdminDashboardAndOrders';
-import { AdminClaimsAndTickets, AdminShippingHub } from './pages/admin/AdminShippingAndClaims';
+import { AdminDashboard, AdminOrders } from './pages/admin/AdminDashboardAndOrders';
 import { AdminCustomersCRM, AdminProducts, AdminStockAndBatches } from './pages/admin/AdminCatalogAndCustomers';
 import {
-  AdminAdsStudio,
   AdminReports,
   AdminSettingsAndBackup,
   AdminStaffAndAudit,
 } from './pages/admin/AdminPromotionsAndSystem';
 
+const VALID_ADMIN_SECTIONS = new Set([
+  'dashboard',
+  'orders',
+  'products',
+  'stock',
+  'customers',
+  'reports',
+  'staff',
+  'settings',
+]);
+
 const AdminRouter: React.FC = () => {
   const { currentPath, navigate, toasts, dismissToast } = useStore();
-  const { loading, can } = useAdmin();
+  const { authStatus, loading, can } = useAdmin();
 
-  const initialSec = (() => {
-    const sub = currentPath.replace(/^\/admin\/?/, '').split('/')[0];
-    return sub || 'dashboard';
-  })();
+  const resolveSection = (path: string) => {
+    const sub = path.replace(/^\/admin\/?/, '').split('/')[0] || 'dashboard';
+    return VALID_ADMIN_SECTIONS.has(sub) ? sub : 'dashboard';
+  };
 
-  const [section, setSection] = useState(initialSec);
+  const [section, setSection] = useState(() => resolveSection(currentPath));
 
   useEffect(() => {
-    const sub = currentPath.replace(/^\/admin\/?/, '').split('/')[0];
-    setSection(sub || 'dashboard');
+    setSection(resolveSection(currentPath));
   }, [currentPath]);
 
   const selectSection = (s: string) => {
-    setSection(s);
-    navigate(s === 'dashboard' ? '/admin' : `/admin/${s}`);
+    const clean = VALID_ADMIN_SECTIONS.has(s) ? s : 'dashboard';
+    setSection(clean);
+    navigate(clean === 'dashboard' ? '/admin' : `/admin/${clean}`);
   };
+
+  if (authStatus === 'checking') {
+    return (
+      <div className="min-h-screen bg-[#FFF6DE] flex items-center justify-center">
+        <OilDropLoader label="Verifying single-admin lock..." />
+      </div>
+    );
+  }
+
+  if (authStatus !== 'authenticated') {
+    return (
+      <>
+        <AdminLoginGate />
+        <ToastViewport toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
 
   if (loading) {
     return (
@@ -78,14 +102,9 @@ const AdminRouter: React.FC = () => {
       <AdminShell activeSection={section} onSelectSection={selectSection}>
         {section === 'dashboard' && <AdminDashboard onNavigateSection={selectSection} />}
         {section === 'orders' && (can('orders') ? <AdminOrders /> : <AdminDashboard onNavigateSection={selectSection} />)}
-        {section === 'packing' && <AdminPackingStation />}
-        {section === 'phone_view' && <AdminOwnerPhoneView />}
-        {section === 'shipping' && (can('shipping') ? <AdminShippingHub /> : <AdminDashboard onNavigateSection={selectSection} />)}
-        {section === 'claims' && (can('claims') ? <AdminClaimsAndTickets /> : <AdminDashboard onNavigateSection={selectSection} />)}
         {section === 'products' && <AdminProducts />}
         {section === 'stock' && (can('stock') ? <AdminStockAndBatches /> : <AdminDashboard onNavigateSection={selectSection} />)}
         {section === 'customers' && (can('customers') ? <AdminCustomersCRM /> : <AdminDashboard onNavigateSection={selectSection} />)}
-        {section === 'ads' && <AdminAdsStudio />}
         {section === 'reports' && (can('reports') ? <AdminReports /> : <AdminDashboard onNavigateSection={selectSection} />)}
         {section === 'staff' && (can('staff') ? <AdminStaffAndAudit /> : <AdminDashboard onNavigateSection={selectSection} />)}
         {section === 'settings' && (can('settings') ? <AdminSettingsAndBackup /> : <AdminDashboard onNavigateSection={selectSection} />)}
@@ -128,6 +147,8 @@ const AppContent: React.FC = () => {
     const path = currentPath.split('?')[0];
     if (path === '/' || path === '') return <HomePage />;
     if (path === '/shop') return <ShopPage />;
+    if (path === '/compare') return <CompareOilsPage />;
+    if (path.startsWith('/oils/')) return <ProgrammaticOilLandingPage slug={path.replace('/oils/', '')} />;
     if (path.startsWith('/product/')) return <ProductDetailPage slug={path.replace('/product/', '')} />;
     if (path === '/checkout') return <CheckoutPage />;
     if (path.startsWith('/order-success/')) return <OrderSuccessPage orderNumber={path.replace('/order-success/', '')} />;
@@ -178,6 +199,7 @@ export default function App() {
             </a>
           </div>
         )}
+        <SeoManager />
         <AppContent />
       </StoreProvider>
     </ErrorBoundary>

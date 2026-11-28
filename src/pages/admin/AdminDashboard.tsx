@@ -65,14 +65,11 @@ export const AdminDashboard: React.FC<{ onNavigateSection: (s: string) => void }
   const periodOrders = series.reduce((s, p) => s + p.ordersCount, 0);
   const periodAov = periodOrders > 0 ? Math.round(periodRevenue / periodOrders) : 0;
 
-  const activeCourierCount = data.courierPartners.filter((c) => c.isActive).length;
-
   const pipelineCounts = {
     confirmed: orders.filter((o) => o.status === 'confirmed' || o.status === 'cod_pending_otp' || o.status === 'pending_payment').length,
     packed: orders.filter((o) => o.status === 'packed').length,
-    inTransit: orders.filter((o) => o.status === 'shipped' || o.status === 'out_for_delivery').length,
+    dispatched: orders.filter((o) => o.status === 'shipped' || o.status === 'out_for_delivery').length,
     delivered: orders.filter((o) => o.status === 'delivered').length,
-    rto: orders.filter((o) => o.status === 'failed_delivery' || o.status === 'rto' || o.status === 'rto_received').length,
   };
 
   const saveDailyGoal = async (e: React.FormEvent) => {
@@ -133,10 +130,10 @@ export const AdminDashboard: React.FC<{ onNavigateSection: (s: string) => void }
             sec: 'reports',
             state: 'ok' as const,
           },
-          { label: 'Orders to Pack', val: kpis.toPack, sub: 'Confirmed queue', sec: 'packing', state: kpis.toPack > 0 ? ('warn' as const) : ('normal' as const) },
-          { label: 'Ready to Ship', val: kpis.toShip, sub: 'Packed orders', sec: 'shipping', state: kpis.toShip > 0 ? ('warn' as const) : ('normal' as const) },
+          { label: 'New Orders', val: kpis.toPack, sub: 'Confirmed queue', sec: 'orders', state: kpis.toPack > 0 ? ('warn' as const) : ('normal' as const) },
+          { label: 'Packed Ready', val: kpis.toShip, sub: 'Ready to hand off', sec: 'orders', state: kpis.toShip > 0 ? ('warn' as const) : ('normal' as const) },
+          { label: 'Delivered', val: pipelineCounts.delivered, sub: 'Completed orders', sec: 'orders', state: 'ok' as const },
           { label: 'Low Stock SKUs', val: kpis.lowStockCount, sub: 'Below min level', sec: 'stock', state: kpis.lowStockCount > 0 ? ('danger' as const) : ('normal' as const) },
-          { label: 'Failed / RTO', val: kpis.failedDeliveries, sub: 'Needs NDR action', sec: 'shipping', state: kpis.failedDeliveries > 0 ? ('danger' as const) : ('normal' as const) },
         ].map((kpi) => (
           <button
             key={kpi.label}
@@ -163,19 +160,18 @@ export const AdminDashboard: React.FC<{ onNavigateSection: (s: string) => void }
         ))}
       </div>
 
-      {/* 5-Stage Fulfillment Pipeline Strip */}
+      {/* 4-Stage Fulfillment Pipeline Strip */}
       <div className="rounded-xl bg-white border border-[#4B2E1A]/15 p-3.5">
         <div className="flex items-center justify-between mb-2.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#4B2E1A]/70">Live Fulfillment Pipeline</span>
-          <span className="text-[11px] text-[#4B2E1A]/70">Click any stage to open queue</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#4B2E1A]/70">Live Order Pipeline</span>
+          <span className="text-[11px] text-[#4B2E1A]/70">Click any stage to manage orders</span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
-            { label: '1. Confirmed (To Pack)', count: pipelineCounts.confirmed, sec: 'packing', tone: 'border-[#D97706]/40 bg-[#FFF6DE]/50' },
-            { label: '2. Packed (To Ship)', count: pipelineCounts.packed, sec: 'shipping', tone: 'border-[#1F4D36]/30 bg-[#DDEBCB]/40' },
-            { label: '3. In Transit', count: pipelineCounts.inTransit, sec: 'shipping', tone: 'border-[#4B2E1A]/15 bg-white' },
+            { label: '1. Confirmed', count: pipelineCounts.confirmed, sec: 'orders', tone: 'border-[#D97706]/40 bg-[#FFF6DE]/50' },
+            { label: '2. Packed', count: pipelineCounts.packed, sec: 'orders', tone: 'border-[#1F4D36]/30 bg-[#DDEBCB]/40' },
+            { label: '3. Dispatched', count: pipelineCounts.dispatched, sec: 'orders', tone: 'border-[#4B2E1A]/15 bg-white' },
             { label: '4. Delivered', count: pipelineCounts.delivered, sec: 'orders', tone: 'border-[#16A34A]/30 bg-[#DDEBCB]/25' },
-            { label: '5. Failed / RTO', count: pipelineCounts.rto, sec: 'shipping', tone: pipelineCounts.rto > 0 ? 'border-[#DC2626]/40 bg-[#DC2626]/5' : 'border-[#4B2E1A]/15 bg-white' },
           ].map((stage) => (
             <button
               key={stage.label}
@@ -298,7 +294,7 @@ export const AdminDashboard: React.FC<{ onNavigateSection: (s: string) => void }
           <div className="rounded-xl bg-white p-4 border border-[#4B2E1A]/15 space-y-2">
             <h3 className="font-display text-sm font-bold">Needs Attention</h3>
             {[
-              { label: 'Open Leakage Claims', val: data.claims.filter((c) => c.status === 'open').length, sec: 'claims', red: true },
+              { label: 'Orders Awaiting Action', val: pipelineCounts.confirmed, sec: 'orders', red: pipelineCounts.confirmed > 0 },
               { label: 'Batches Near Expiry', val: data.batches.filter((b) => b.status === 'near_expiry').length, sec: 'stock', red: true },
               { label: 'Wholesale Trade Leads', val: data.wholesaleEnquiriesCount || 0, sec: 'customers', red: false },
             ].map((item) => (
@@ -448,10 +444,10 @@ export const AdminDashboard: React.FC<{ onNavigateSection: (s: string) => void }
         <div className="lg:col-span-4 rounded-xl bg-white p-4 border border-[#4B2E1A]/15 space-y-2.5">
           <h2 className="font-display text-base font-bold">Store Readiness Checklist</h2>
           {[
-            { label: 'FSSAI & GSTIN Configured', done: Boolean(settings.fssaiNumber && settings.gstin) },
-            { label: `Courier Partners Active (${activeCourierCount})`, done: activeCourierCount > 0, sec: 'shipping' },
+            { label: 'FSSAI & GSTIN Configured', done: Boolean(settings.fssaiNumber && settings.gstin), sec: 'settings' },
+            { label: 'Direct WhatsApp Ordering Active', done: true, sec: 'orders' },
             { label: `FEFO Mill Batches Stocked (${data.batches.length})`, done: data.batches.length > 0, sec: 'stock' },
-            { label: 'Direct Order Checkout Active', done: true, sec: 'orders' },
+            { label: 'Single-Admin Lock Active', done: true, sec: 'staff' },
           ].map((chk) => (
             <div key={chk.label} className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-[#FFF6DE]/50 border border-[#4B2E1A]/10">
               <span className="flex items-center gap-2">

@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, Pause, Play, Shoppi
 import { formatINR, getVariantImage } from '../shared/businessRules';
 import type { Language, Product } from '../shared/types';
 import { MOTION_TOKENS, heroSlideUpVariants, spotlightSlideVariants, useReducedMotionSetting } from '../design-system/motion';
+import { AuthenticChekkuMachine } from './AuthenticChekkuMachine';
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
@@ -193,43 +194,84 @@ export const BottleFillProgress: React.FC<{ label?: string }> = ({ label = 'Do n
 };
 
 /**
- * 4. Wooden Chekku Spin (8s slow rotation with falling seeds & dripping oil)
+ * 4. Wooden Chekku Spin (Miniature authentic stainless-steel silver drum rotary chekku)
  */
 export const WoodenChekkuSpin: React.FC<{ size?: number }> = ({ size = 140 }) => {
   const reduced = useReducedMotionSetting();
   return (
-    <svg width={size} height={size} viewBox="0 0 140 140" fill="none" aria-label="Wooden chekku press turning">
-      {/* Mortar base */}
-      <path d="M35 80H105L95 122H45L35 80Z" fill="#4B2E1A" />
-      <ellipse cx="70" cy="80" rx="35" ry="10" fill="#6B4226" stroke="#4B2E1A" strokeWidth="2.5" />
-      {/* Turning wooden pestle */}
-      <motion.g
-        style={{ transformOrigin: '70px 80px' }}
-        animate={reduced ? undefined : { rotate: 360 }}
-        transition={reduced ? undefined : { duration: 8, repeat: Infinity, ease: 'linear' }}
-      >
-        <rect x="64" y="22" width="12" height="58" rx="6" fill="#C9830E" stroke="#4B2E1A" strokeWidth="2.5" />
-        <path d="M70 36L112 50" stroke="#4B2E1A" strokeWidth="6" strokeLinecap="round" />
-        <circle cx="112" cy="50" r="6" fill="#E3A21A" stroke="#4B2E1A" strokeWidth="2" />
-      </motion.g>
-      {/* Falling seeds */}
-      {!reduced && (
-        <motion.circle
-          cx="54"
-          cy="40"
-          r="3"
-          fill="#E3A21A"
-          animate={{ y: [0, 34], opacity: [1, 0] }}
-          transition={{ duration: 1.4, repeat: Infinity, ease: 'easeIn' }}
-        />
-      )}
-      {/* Dripping oil drop */}
+    <svg width={size} height={size} viewBox="0 0 140 140" fill="none" aria-label="Rotary wooden chekku with spinning silver drum">
+      <defs>
+        <linearGradient id="mini-steel" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#475569" />
+          <stop offset="22%" stopColor="#F1F5F9" />
+          <stop offset="50%" stopColor="#64748B" />
+          <stop offset="76%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#334155" />
+        </linearGradient>
+        <linearGradient id="mini-wood" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#C47733" />
+          <stop offset="55%" stopColor="#944817" />
+          <stop offset="100%" stopColor="#5C2609" />
+        </linearGradient>
+        <clipPath id="mini-drum-clip">
+          <path d="M28 46 A36 8 0 0 0 100 46 L99 61 L82 74 A18 5 0 0 1 46 74 L29 61 Z" />
+        </clipPath>
+      </defs>
+      {/* Wooden cabinet base & rear housing */}
+      <polygon points="34,94 60,114 114,96 112,116 60,134 34,114" fill="url(#mini-wood)" stroke="#3E1906" strokeWidth="1.6" />
+      <polygon points="82,42 118,46 114,96 80,104" fill="url(#mini-wood)" stroke="#3E1906" strokeWidth="1.6" />
+      {/* White side power switch box */}
+      <polygon points="107,50 116,52 115,62 106,60" fill="#F8FAFC" stroke="#475569" strokeWidth="1" />
+      {/* Lower silver catch pan + front-left spout */}
+      <ellipse cx="62" cy="98" rx="24" ry="8" fill="#CBD5E1" stroke="#334155" strokeWidth="1.4" />
+      <path d="M38 98 A24 8 0 0 0 86 98 L86 107 A24 8 0 0 1 38 107 Z" fill="url(#mini-steel)" stroke="#334155" strokeWidth="1.3" />
+      <polygon points="44,99 22,108 26,115 48,107" fill="url(#mini-steel)" stroke="#334155" strokeWidth="1.2" />
+      {/* Pouring golden oil stream from spout */}
       <motion.path
-        d="M70 122C70 122 65 129 65 132C65 134.8 67.2 137 70 137C72.8 137 75 134.8 75 132C75 129 70 122 70 122Z"
-        fill="#E3A21A"
-        animate={reduced ? undefined : { y: [0, 4, 0], opacity: [0.7, 1, 0.7] }}
-        transition={reduced ? undefined : { duration: 1.8, repeat: Infinity }}
+        d="M24 111 L24 129"
+        stroke="#E3A21A"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        animate={reduced ? undefined : { opacity: [0.65, 1, 0.65] }}
+        transition={reduced ? undefined : { duration: 1.2, repeat: Infinity }}
       />
+      <ellipse cx="24" cy="131" rx="7" ry="2.6" fill="#E3A21A" />
+      {/* Wooden mortar barrel + coiled band + stem */}
+      <rect x="54" y="84" width="18" height="17" fill="#8B4316" stroke="#3E1906" strokeWidth="1.2" />
+      <rect x="46" y="72" width="36" height="14" rx="3" fill="#A8AB98" stroke="#474A3E" strokeWidth="1.2" />
+      {/* Tilted Vaagai wooden pestle + scraper + pressure lever */}
+      <path d="M47 23 L55 24 L54 52 L46 51 Z" fill="#C79765" stroke="#4A250C" strokeWidth="1.2" />
+      <path d="M74 20 L86 24 L76 53 L64 51 Z" fill="#5D3720" stroke="#26140B" strokeWidth="1.4" />
+      <path d="M84 23 L106 38" stroke="#8C4518" strokeWidth="4.5" strokeLinecap="round" />
+      {/* Rotating stainless-steel silver drum */}
+      <ellipse cx="64" cy="46" rx="36" ry="8" fill="#94A3B8" stroke="#334155" strokeWidth="1.4" />
+      <path d="M28 46 A36 8 0 0 0 100 46 L99 61 L82 74 A18 5 0 0 1 46 74 L29 61 Z" fill="url(#mini-steel)" stroke="#334155" strokeWidth="1.5" />
+      {/* Animated sliding silver specular highlight across the rotating drum */}
+      {!reduced && (
+        <g clipPath="url(#mini-drum-clip)">
+          <motion.rect
+            x="22"
+            y="42"
+            width="12"
+            height="36"
+            fill="#FFFFFF"
+            fillOpacity="0.52"
+            animate={{ x: [0, 74] }}
+            transition={{ duration: 2.1, repeat: Infinity, ease: 'linear' }}
+          />
+          <motion.rect
+            x="22"
+            y="42"
+            width="6"
+            height="36"
+            fill="#334155"
+            fillOpacity="0.28"
+            animate={{ x: [28, 102] }}
+            transition={{ duration: 2.1, repeat: Infinity, ease: 'linear' }}
+          />
+        </g>
+      )}
+      <path d="M28 46 A36 8 0 0 0 100 46" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 };
@@ -701,7 +743,7 @@ export const BretsOilSpotlightStage: React.FC<{
 };
 
 /**
- * 12. Kervan-Inspired Circular Emblem Orbit Showcase (Pollachi Mill Process)
+ * 12. Authentic Rotary Wooden Chekku Showcase (Home Page "How Our Wooden Chekku Works")
  */
 export const KervanOrbitShowcase: React.FC<{
   lang: Language;
@@ -710,50 +752,32 @@ export const KervanOrbitShowcase: React.FC<{
   onPlayVideo: () => void;
   onExploreProcess: () => void;
 }> = ({ lang, title, images, onPlayVideo, onExploreProcess }) => {
-  const orbitRef = useRef<HTMLDivElement | null>(null);
-  const reduced = useReducedMotionSetting();
-
-  useEffect(() => {
-    const el = orbitRef.current;
-    if (!el || reduced) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        '.orbit-satellite',
-        { y: 14 },
-        {
-          y: -14,
-          ease: 'none',
-          stagger: 0.12,
-          scrollTrigger: {
-            trigger: el,
-            start: 'top bottom',
-            end: 'bottom top',
-            scrub: 0.8,
-          },
-        }
-      );
-    }, el);
-    return () => ctx.revert();
-  }, [reduced]);
-
   return (
-    <div ref={orbitRef} className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-      {/* Left Narrative + Rounded Video Preview Card (Kervan style) */}
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+      {/* Left Narrative, Authentic Mill Specs & Action Controls */}
       <div className="lg:col-span-5 space-y-5">
-        <div className="inline-flex items-center gap-2 text-xs font-punch font-extrabold uppercase tracking-[0.18em] text-[#1F4D36]">
-          <Sparkles className="w-3.5 h-3.5 text-[#E3A21A]" />
-          {lang === 'ta' ? 'பொள்ளாச்சி மரச்செக்கு' : 'POLLACHI VAAGAI WOOD MILL'}
+        <div className="text-xs font-punch font-extrabold uppercase tracking-[0.18em] text-[#1F4D36]">
+          {lang === 'ta' ? 'மதுரை வாகை மரச்செக்கு ஆலை' : 'MADURAI VAAGAI WOOD MILL'}
         </div>
-        <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-[#1D1B16] leading-[1.08]">
+        <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-[#1D1B16] leading-[1.08] text-balance">
           {title}
         </h2>
         <p className="text-sm sm:text-base text-[#4B2E1A]/90 leading-relaxed">
           {lang === 'ta'
-            ? '14 RPM மெதுவான வாகை மரச்செக்கில் 42°C-க்கு மிகாமல் ஆட்டப்படுவதால் இயற்கையான வைட்டமின் E மற்றும் நறுமணம் முழுமையாகப் பாதுகாக்கப்படுகிறது.'
-            : 'Crushed at a serene 14 RPM inside seasoned Vaagai wood mortars with zero friction heat above 42°C—preserving raw Vitamin E, polyphenols, and unmistakable heritage aroma.'}
+            ? 'சுழலும் 304 ஸ்டெயின்லெஸ் ஸ்டீல் சில்வர் உருளையும், நிலையாக நிற்கும் வாகை மர உலக்கையும் இணைந்து 14 RPM மெதுவான வேகத்தில் 42°C-க்கு கீழ் ஆட்டுவதால் இயற்கையான வைட்டமின் E மற்றும் நறுமணம் முழுமையாகப் பாதுகாக்கப்படுகிறது.'
+            : 'Our rotary Mara Chekku spins its food-grade stainless-steel drum and Vaagai wood mortar at a calm 14 RPM against a stationary tilted wooden pestle—keeping oil below 42°C so raw Vitamin E, polyphenols, and heritage aroma stay intact.'}
         </p>
 
-        {/* Rounded Dark Video Preview Card + Spin Metric */}
+        {/* Clean unboxed technical metadata strip */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono font-bold text-[#4B2E1A] border-y border-[#1D1B16]/12 py-3">
+          <span className="text-[#1F4D36]">14 RPM Rotating Silver Drum</span>
+          <span aria-hidden="true" className="text-[#4B2E1A]/35">·</span>
+          <span>Below 42°C</span>
+          <span aria-hidden="true" className="text-[#4B2E1A]/35">·</span>
+          <span>Zero Refining</span>
+        </div>
+
+        {/* Rounded Dark Video Preview Card + 7-Stage Guide Button */}
         <div className="flex flex-col sm:flex-row items-stretch gap-3">
           <button
             type="button"
@@ -762,7 +786,7 @@ export const KervanOrbitShowcase: React.FC<{
           >
             <img
               src={images.heroMill}
-              alt="Pollachi Wooden Chekku"
+              alt="Madurai Wooden Chekku Mill"
               className="absolute inset-0 w-full h-full object-cover opacity-45 group-hover:scale-105 transition-transform duration-500"
             />
             <span className="relative z-10 w-12 h-12 rounded-full bg-[#C7402D] text-[#FFF6DE] border-2 border-[#FFF6DE] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -788,43 +812,9 @@ export const KervanOrbitShowcase: React.FC<{
         </div>
       </div>
 
-      {/* Right Signature Orbit Sphere (Kervan red/gold circle + floating cutout pods) */}
-      <div className="lg:col-span-7 relative flex items-center justify-center py-6 sm:py-10 overflow-hidden sm:overflow-visible">
-        {/* Giant bold brand sphere */}
-        <div className="relative w-[235px] h-[235px] sm:w-[340px] sm:h-[340px] rounded-full bg-[#C7402D] border-3 border-[#1D1B16] shadow-[5px_5px_0_#1D1B16] sm:shadow-[8px_8px_0_#1D1B16] flex items-center justify-center">
-          <div className="w-[84%] h-[84%] rounded-full border-2 border-dashed border-[#FFF6DE]/40 flex flex-col items-center justify-center text-center p-4 sm:p-6 text-[#FFF6DE]">
-            <WoodenChekkuSpin size={84} />
-            <span className="font-punch font-extrabold uppercase tracking-wider text-[10px] sm:text-xs text-[#E3A21A] mt-1.5 sm:mt-2">
-              {lang === 'ta' ? 'குளிர் அழுத்த சத்தியம்' : 'COLD PRESSED BELOW 42°C'}
-            </span>
-            <p className="text-[11px] sm:text-xs text-[#FFF6DE]/90 mt-1 max-w-[160px] sm:max-w-[180px]">
-              {lang === 'ta' ? 'ரசாயனம் இல்லை · வெப்ப சுத்திகரிப்பு இல்லை' : 'Zero hexane · Zero bleaching · Zero refining'}
-            </p>
-          </div>
-
-          {/* 4 Orbiting Brochure Pack Pods */}
-          <div className="orbit-satellite absolute -top-3 -left-3 sm:-top-5 sm:-left-10 w-18 h-18 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] sm:shadow-[4px_4px_0_#1D1B16] bg-[#F8F1DF] -rotate-6 animate-float-slow">
-            <img src={images.groundnut} alt="Chekku Groundnut Oil" className="w-full h-full object-contain p-1" />
-          </div>
-          <div
-            className="orbit-satellite absolute -top-3 -right-3 sm:-top-4 sm:-right-10 w-16 h-16 sm:w-26 sm:h-26 rounded-full overflow-hidden border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] sm:shadow-[4px_4px_0_#1D1B16] bg-[#F8F1DF] rotate-6 animate-float-slow"
-            style={{ animationDelay: '0.8s' }}
-          >
-            <img src={images.sesame} alt="Chekku Gingelly Oil" className="w-full h-full object-contain p-1" />
-          </div>
-          <div
-            className="orbit-satellite absolute -bottom-3 -left-3 sm:-bottom-5 sm:-left-8 w-16 h-16 sm:w-26 sm:h-26 rounded-full overflow-hidden border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] sm:shadow-[4px_4px_0_#1D1B16] bg-[#F8F1DF] rotate-3 animate-float-slow"
-            style={{ animationDelay: '1.4s' }}
-          >
-            <img src={images.coconut} alt="Chekku Coconut Oil" className="w-full h-full object-contain p-1" />
-          </div>
-          <div
-            className="orbit-satellite absolute -bottom-4 -right-3 sm:-bottom-6 sm:-right-8 w-18 h-18 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-[#1D1B16] shadow-[3px_3px_0_#1D1B16] sm:shadow-[4px_4px_0_#1D1B16] bg-[#F8F1DF] -rotate-3 animate-float-slow"
-            style={{ animationDelay: '2.1s' }}
-          >
-            <img src={images.sproutedMix} alt="Sprouted Ulundhu Kali Mix" className="w-full h-full object-contain p-1" />
-          </div>
-        </div>
+      {/* Right Interactive Authentic Rotary Wooden Chekku Machine */}
+      <div className="lg:col-span-7">
+        <AuthenticChekkuMachine lang={lang} />
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { StoreGoogleMap } from '../../components/StoreMap';
+import { HomeFaqSection } from '../../components/HomeFaqSection';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { formatINR } from '../../shared/businessRules';
 import { MOTION_TOKENS, scrollRevealVariants, staggerContainerVariants, useReducedMotionSetting } from '../../design-system/motion';
@@ -177,6 +178,8 @@ export const HomePage: React.FC = () => {
     try {
       const res = await fetch(`/api/v1/polls/${poll.id}/vote`, {
         method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ optionId, phone: customer?.phone }),
       });
@@ -208,6 +211,8 @@ export const HomePage: React.FC = () => {
     try {
       const res = await fetch('/api/v1/newsletter', {
         method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: newsPhone }),
       });
@@ -233,10 +238,28 @@ export const HomePage: React.FC = () => {
     const def = [
       'hero', 'trust', 'shopByOil', 'bestSellers', 'offersStrip',
       'howItWorks', 'poll', 'story', 'auraDrops',
-      'reviews', 'blog', 'newsletter', 'ticker',
+      'reviews', 'blog', 'faq', 'newsletter', 'ticker',
     ];
     if (!siteConfig?.homeSections?.length) return def;
-    return [...siteConfig.homeSections].filter((s) => s.visible).sort((a, b) => a.order - b.order).map((s) => s.id);
+    const configured = [...siteConfig.homeSections]
+      .filter((s) => s.visible)
+      .sort((a, b) => a.order - b.order)
+      .map((s) => s.id);
+    const hasExplicitFaqConfig = siteConfig.homeSections.some((s) => s.id === 'faq');
+    if (!hasExplicitFaqConfig && !configured.includes('faq')) {
+      const insertAt = configured.indexOf('newsletter');
+      if (insertAt >= 0) {
+        configured.splice(insertAt, 0, 'faq');
+      } else {
+        const tickerIdx = configured.indexOf('ticker');
+        if (tickerIdx >= 0) {
+          configured.splice(tickerIdx, 0, 'faq');
+        } else {
+          configured.push('faq');
+        }
+      }
+    }
+    return configured;
   }, [siteConfig]);
 
   const rawRenderers: Record<string, React.ReactNode> = {
@@ -533,7 +556,7 @@ export const HomePage: React.FC = () => {
             <h3 className="font-display text-2xl md:text-3xl font-bold">
               {lang === 'ta'
                 ? 'முதல் ஆர்டரில் 10% தள்ளுபடி + ₹1,499க்கு மேல் இலவச டெலிவரி'
-                : 'Flat 10% OFF + Free Pan-India Courier above ₹1,499'}
+                : 'Flat 10% OFF + Direct Madurai Mill WhatsApp Ordering'}
             </h3>
             <p className="text-sm text-[#F2E2B8]">
               {lang === 'ta'
@@ -813,6 +836,8 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
     ),
+
+    faq: <HomeFaqSection key="faq" />,
 
     newsletter: (
       <section key="newsletter" className="py-12 px-4 md:px-8 max-w-[1280px] mx-auto space-y-10">

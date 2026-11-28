@@ -86,6 +86,23 @@ export function resolveChatRole(roleId?: string): ChatRoleConfig {
   return CHAT_ROLES.concierge;
 }
 
+export function getFallbackChatModel(primary: ChatModelId): ChatModelId {
+  return primary === 'gemini-3.1-flash-lite' ? 'gemini-4-hydrogen' : 'gemini-3.1-flash-lite';
+}
+
+/**
+ * Reverse proxies (such as Cloud Run / AI Studio preview nginx with
+ * `proxy_intercept_errors on` for 403/502/503/504) replace JSON bodies with
+ * HTTP 200 HTML pages (`warmup.html` / `forbidden.html`) when an API route
+ * returns those status codes. Map them to non-intercepted HTTP statuses while
+ * keeping the real `upstreamStatus`, `code`, and `message` in the JSON payload.
+ */
+export function toProxySafeErrorStatus(upstreamStatus: number): number {
+  if (upstreamStatus === 403) return 401;
+  if (upstreamStatus === 502 || upstreamStatus === 503 || upstreamStatus === 504) return 500;
+  return upstreamStatus;
+}
+
 export function sanitizeChatHistory(
   raw: unknown,
   maxTurns = 20
@@ -104,6 +121,147 @@ export function sanitizeChatHistory(
     }
   }
   return cleaned.slice(-maxTurns);
+}
+
+/**
+ * Ensures history passed to Gemini `ai.chats.create` starts with a user turn,
+ * strictly alternates user/model turns, and ends with a model turn before the
+ * new incoming user message.
+ */
+export function normalizeGeminiChatHistory(
+  history: Array<{ role: 'user' | 'model'; text: string }>
+): Array<{ role: 'user' | 'model'; text: string }> {
+  const normalized: Array<{ role: 'user' | 'model'; text: string }> = [];
+  for (const turn of history) {
+    if (normalized.length === 0 && turn.role !== 'user') {
+      continue;
+    }
+    const prev = normalized[normalized.length - 1];
+    if (prev && prev.role === turn.role) {
+      prev.text = `${prev.text}\n${turn.text}`.slice(0, 4000);
+    } else {
+      normalized.push({ role: turn.role, text: turn.text });
+    }
+  }
+  if (normalized.length > 0 && normalized[normalized.length - 1].role === 'user') {
+    normalized.pop();
+  }
+  return normalized;
+}
+
+export interface ParsedChatApiResponse {
+  ok: boolean;
+  reply?: string;
+  model?: ChatModelId;
+  roleId?: ChatRoleId;
+  code?: string;
+  message?: string;
+  needsSessionRefresh?: boolean;
+}
+
+export function parseChatApiResponse(input: {
+  status: number;
+  ok: boolean;
+  contentType: string;
+  redirected?: boolean;
+  responseUrl?: string;
+  rawBody: string;
+}): ParsedChatApiResponse {
+  const contentType = (input.contentType || '').toLowerCase();
+  const rawBody = input.rawBody || '';
+  const trimmedBody = rawBody.trim();
+  const responseUrl = input.responseUrl || '';
+
+  const looksLikeHtml =
+    contentType.includes('text/html') ||
+    /^<!doctype\s+html/i.test(trimmedBody) ||
+    /^<html[\s>]/i.test(trimmedBody);
+
+  const isCookieCheckRedirect =
+    responseUrl.includes('__cookie_check') ||
+    trimmedBody.includes('__cookie_check');
+
+  const isProxyWarmupPage =
+    responseUrl.includes('warmup.html') ||
+    /warming up|starting server|please wait|service unavailable/i.test(trimmedBody);
+
+  if (looksLikeHtml || isCookieCheckRedirect) {
+    if (isProxyWarmupPage) {
+      return {
+        ok: false,
+        code: 'GEMINI_HIGH_DEMAND',
+        message: 'The assistant is temporarily busy or warming up. Please tap Retry in a few seconds.',
+      };
+    }
+    if (isCookieCheckRedirect || input.redirected) {
+      return {
+        ok: false,
+        code: 'SESSION_REFRESH_REQUIRED',
+        message: 'Your preview session needs a quick refresh to reconnect the assistant. Reload the page or tap Retry.',
+        needsSessionRefresh: true,
+      };
+    }
+    return {
+      ok: false,
+      code: 'NON_JSON_RESPONSE',
+      message: 'The assistant could not be reached right now. Please refresh the page and tap Retry.',
+    };
+  }
+
+  let parsed: {
+    ok?: boolean;
+    reply?: string;
+    model?: ChatModelId;
+    roleId?: ChatRoleId;
+    code?: string;
+    message?: string;
+  } | null = null;
+
+  if (trimmedBody) {
+    try {
+      const json = JSON.parse(trimmedBody);
+      if (json && typeof json === 'object') {
+        parsed = json;
+      }
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!parsed) {
+    return {
+      ok: false,
+      code: input.status === 503 ? 'GEMINI_HIGH_DEMAND' : 'INVALID_JSON_RESPONSE',
+      message: input.ok
+        ? 'The assistant returned an unreadable response. Please tap Retry.'
+        : `Assistant service unavailable (HTTP ${input.status}). Please tap Retry.`,
+    };
+  }
+
+  const replyText = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
+  if (input.ok && (parsed.ok === true || (parsed.ok !== false && replyText.length > 0))) {
+    if (!replyText) {
+      return {
+        ok: false,
+        code: 'EMPTY_REPLY',
+        message: 'Empty response returned from assistant. Please try again.',
+      };
+    }
+    return {
+      ok: true,
+      reply: replyText,
+      model: parsed.model,
+      roleId: parsed.roleId,
+    };
+  }
+
+  return {
+    ok: false,
+    code: parsed.code || (input.status === 503 ? 'GEMINI_HIGH_DEMAND' : 'CHAT_REQUEST_FAILED'),
+    message:
+      (typeof parsed.message === 'string' && parsed.message.trim()) ||
+      `Assistant request failed (HTTP ${input.status}). Please tap Retry.`,
+  };
 }
 
 export interface StoreGroundingContext {

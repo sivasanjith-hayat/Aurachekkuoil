@@ -1,0 +1,384 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated customer profile stored in Firestore for Aura Chekku Oil Mill",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "pincode": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "auraPoints": {
+          "type": "number"
+        },
+        "walletPaise": {
+          "type": "number"
+        },
+        "totalOrders": {
+          "type": "number"
+        },
+        "totalSpentPaise": {
+          "type": "number"
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "email", "phone"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "customerId",
+        "name",
+        "email",
+        "phone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserCart": {
+      "title": "UserCart",
+      "description": "Persistent shopping cart for an authenticated customer",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lines": {
+          "type": "array",
+          "description": "Bounded list of up to 50 cart line objects"
+        },
+        "itemsCount": {
+          "type": "number"
+        },
+        "appliedCoupon": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "customerId",
+        "lines",
+        "itemsCount",
+        "appliedCoupon",
+        "updatedAt"
+      ]
+    },
+    "UserAddress": {
+      "title": "UserAddress",
+      "description": "Saved customer delivery address",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "line1": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "pincode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "customerId",
+        "name",
+        "phone",
+        "line1",
+        "city",
+        "state",
+        "pincode",
+        "isDefault",
+        "updatedAt"
+      ]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Confirmed customer order mirrored in Firestore for cross-refresh and admin visibility",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 48
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_payment",
+            "cod_pending_otp",
+            "confirmed",
+            "packed",
+            "shipped",
+            "out_for_delivery",
+            "delivered",
+            "failed_delivery",
+            "rto",
+            "rto_received",
+            "cancelled",
+            "return_requested",
+            "returned",
+            "refunded"
+          ]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["none", "pending", "paid", "failed", "refunded", "cod_due", "cod_collected"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["direct", "upi", "card", "netbanking", "wallet", "cod"]
+        },
+        "subtotalPaise": {
+          "type": "number"
+        },
+        "shippingPaise": {
+          "type": "number"
+        },
+        "taxPaise": {
+          "type": "number"
+        },
+        "totalPaise": {
+          "type": "number"
+        },
+        "courierName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "address": {
+          "type": "object"
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of up to 50 order line items"
+        },
+        "placedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orderNumber",
+        "invoiceNumber",
+        "customerId",
+        "uid",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "status",
+        "paymentStatus",
+        "paymentMethod",
+        "subtotalPaise",
+        "shippingPaise",
+        "taxPaise",
+        "totalPaise",
+        "courierName",
+        "source",
+        "address",
+        "items",
+        "placedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted admin registry entry for Firestore RBAC",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Owner", "Manager", "Packing"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile containing PII; readable/writable only by owner or admin."
+    },
+    "/users/{userId}/carts/{cartId}": {
+      "schema": { "$ref": "#/entities/UserCart" },
+      "description": "Customer persistent shopping cart synchronized across refreshes."
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/UserAddress" },
+      "description": "Saved customer delivery addresses; readable/writable only by owner or admin."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Customer orders; owners can create and read their own orders, admins can read and manage all orders."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role registry; readable and writable only by admins."
+    }
+  }
+}

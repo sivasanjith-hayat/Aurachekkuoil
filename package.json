@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/shared/businessRules.test.ts src/shared/chatRoles.test.ts src/shared/ordersDiagnostics.test.ts src/shared/orderStatusBadge.test.ts src/server/sqlDb.test.ts src/server/delhiveryApi.test.ts src/server/supabaseDb.test.ts"
+    "test": "tsx --test firestore.rules.test.ts src/shared/firebaseAuthSync.test.ts src/server/firebaseTokenVerify.test.ts src/server/vercelEntry.test.ts src/shared/seoSuite.test.ts src/shared/businessRules.test.ts src/shared/chatRoles.test.ts src/shared/ordersDiagnostics.test.ts src/shared/orderStatusBadge.test.ts src/shared/checkoutVerification.test.ts src/shared/accountPersistence.test.ts src/shared/supabaseAuth.test.ts src/shared/stateSync.test.ts src/shared/liveSync.test.ts src/shared/adminAuth.test.ts src/shared/whatsappOrder.test.ts src/shared/maduraiInvoice.test.ts src/shared/chekkuSimulation.test.ts src/shared/supabaseHeartbeat.test.ts src/shared/seoStructuredData.test.ts src/shared/loyaltyPoints.test.ts src/shared/homeFaqData.test.ts src/services/whatsappInvoiceService.test.ts src/server/sqlDb.test.ts src/server/supabaseDb.test.ts src/server/supabaseDiagnostics.test.ts src/server/supabaseWhatsappTemplate.test.ts",
+    "diagnose:supabase": "tsx scripts/diagnose-supabase-cart-session.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

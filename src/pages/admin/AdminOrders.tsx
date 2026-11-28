@@ -1,18 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bug,
+  CheckCircle2,
   Copy,
   Download,
   PackageCheck,
   Plus,
-  Printer,
   RefreshCw,
+  Send,
   Stethoscope,
   Trash2,
-  Truck,
 } from 'lucide-react';
 import { calculatePriceAndDiscounts, formatINR, getVariantImage } from '../../shared/businessRules';
-import { isMaduraiPincode } from '../../shared/delhiveryRates';
 import {
   runAdminOrdersDiagnostic,
   type OrdersDiagnosticReport,
@@ -52,7 +51,6 @@ export const AdminOrders: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [drawerOrder, setDrawerOrder] = useState<Order | null>(null);
   const [manualModal, setManualModal] = useState(false);
-  const [slipsModal, setSlipsModal] = useState(false);
 
   // Hidden Debug Info & Supabase Orders Diagnostic state
   const [debugOpen, setDebugOpen] = useState(false);
@@ -63,14 +61,6 @@ export const AdminOrders: React.FC = () => {
   const [debugRawJson, setDebugRawJson] = useState<unknown>(null);
   const [diagLoading, setDiagLoading] = useState(false);
   const [diagReport, setDiagReport] = useState<OrdersDiagnosticReport | null>(null);
-
-  // Packing & Dispatch inside drawer
-  const [chkItems, setChkItems] = useState(false);
-  const [chkSeal, setChkSeal] = useState(false);
-  const [chkPhoto, setChkPhoto] = useState(false);
-  const [chkInvoice, setChkInvoice] = useState(false);
-  const [shipCourier, setShipCourier] = useState('shiprocket');
-  const [shipWeight, setShipWeight] = useState(1120);
 
   // Multi-item manual order state
   const [mName, setMName] = useState('');
@@ -100,10 +90,6 @@ export const AdminOrders: React.FC = () => {
       const target = data.orders.find((o) => o.id === focusedEntityId || o.orderNumber === focusedEntityId);
       if (target) {
         setDrawerOrder(target);
-        setChkItems(target.packingChecklist.rightItems);
-        setChkSeal(target.packingChecklist.leakProofSeal);
-        setChkPhoto(Boolean(target.packingChecklist.packingPhotoUrl));
-        setChkInvoice(target.packingChecklist.invoiceInside);
         setFocusedEntityId(null);
       }
     }
@@ -119,6 +105,7 @@ export const AdminOrders: React.FC = () => {
       coupons: data.siteConfig.coupons,
       pointValuePaise: data.settings.pointValuePaise,
       shippingRule: data.shippingRule,
+      selectedShippingPaise: 0,
       isCod: false,
       stateCode: mState || 'Tamil Nadu',
       roundOffTotal: data.settings.roundOffTotal,
@@ -167,7 +154,7 @@ export const AdminOrders: React.FC = () => {
         const liveVisibleCount = (data?.orders || []).filter((o) => {
           if (!matchesOrderStatusFilter(o.status, statusTab)) return false;
           if (searchQ) {
-            const hay = `${o.orderNumber} ${o.invoiceNumber} ${o.customerName} ${o.customerPhone} ${o.awbNumber || ''}`.toLowerCase();
+            const hay = `${o.orderNumber} ${o.invoiceNumber} ${o.customerName} ${o.customerPhone}`.toLowerCase();
             if (!hay.includes(searchQ.toLowerCase())) return false;
           }
           return true;
@@ -247,14 +234,12 @@ export const AdminOrders: React.FC = () => {
 
   if (!data) return null;
 
-  const activeCouriers = data.courierPartners.filter((c) => c.isActive);
-
   const pipelineCounts = summarizeOrderPipeline(data.orders);
 
   const orders = data.orders.filter((o) => {
     if (!matchesOrderStatusFilter(o.status, statusTab)) return false;
     if (searchQ) {
-      const hay = `${o.orderNumber} ${o.invoiceNumber} ${o.customerName} ${o.customerPhone} ${o.awbNumber || ''}`.toLowerCase();
+      const hay = `${o.orderNumber} ${o.invoiceNumber} ${o.customerName} ${o.customerPhone}`.toLowerCase();
       if (!hay.includes(searchQ.toLowerCase())) return false;
     }
     return true;
@@ -262,26 +247,13 @@ export const AdminOrders: React.FC = () => {
 
   const openDrawer = (o: Order) => {
     setDrawerOrder(o);
-    setChkItems(o.packingChecklist.rightItems);
-    setChkSeal(o.packingChecklist.leakProofSeal);
-    setChkPhoto(Boolean(o.packingChecklist.packingPhotoUrl));
-    setChkInvoice(o.packingChecklist.invoiceInside);
-    setShipCourier(activeCouriers[0]?.code || 'shiprocket');
   };
 
   const transitionOrder = async (orderId: string, nextStatus: OrderStatus) => {
-    if (nextStatus === 'packed' && (!chkItems || !chkSeal || !chkPhoto || !chkInvoice)) {
-      pushToast('error', 'Complete all 4 leak-proof packing checks & photo first!');
-      return;
-    }
     const res = await adminFetch(`/api/v1/admin/orders/${orderId}/status`, {
       method: 'PATCH',
       body: JSON.stringify({
         status: nextStatus,
-        checklist:
-          nextStatus === 'packed'
-            ? { rightItems: chkItems, leakProofSeal: chkSeal, packingPhotoUrl: 'verified-pack.jpg', invoiceInside: chkInvoice }
-            : undefined,
       }),
     });
     const d = await res.json();
@@ -292,21 +264,6 @@ export const AdminOrders: React.FC = () => {
     setDrawerOrder(d.order);
     await refreshAdmin();
     pushToast('success', `Order moved to ${nextStatus.replace(/_/g, ' ')}`);
-  };
-
-  const createShipmentForOrder = async (orderId: string) => {
-    const res = await adminFetch('/api/v1/admin/shipping/create', {
-      method: 'POST',
-      body: JSON.stringify({ orderId, courierCode: shipCourier, weightGrams: shipWeight, boxSize: '12x12x28 cm' }),
-    });
-    const d = await res.json();
-    if (!res.ok) {
-      pushToast('error', d.message);
-      return;
-    }
-    setDrawerOrder(d.order);
-    await refreshAdmin();
-    pushToast('success', `AWB ${d.shipment.awb} booked via ${d.shipment.courierName}!`);
   };
 
   const bulkMarkPacked = async () => {
@@ -376,7 +333,7 @@ export const AdminOrders: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Orders Management ({orders.length})</h1>
-          <p className="text-xs text-[#4B2E1A]/75">Filter queues, verify packing checklists, and dispatch AWBs.</p>
+          <p className="text-xs text-[#4B2E1A]/75">Review WhatsApp &amp; direct orders, update status, and print GST invoices.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button
@@ -626,9 +583,8 @@ export const AdminOrders: React.FC = () => {
               { k: 'all', l: 'All', count: pipelineCounts.total, dotClass: 'bg-[#1F4D36]' },
               { k: 'pending', l: 'Pending', count: pipelineCounts.pending, dotClass: 'bg-amber-500' },
               { k: 'processing', l: 'Processing', count: pipelineCounts.processing, dotClass: 'bg-blue-600' },
-              { k: 'shipped', l: 'Shipped', count: pipelineCounts.shipped, dotClass: 'bg-violet-600' },
+              { k: 'shipped', l: 'Dispatched', count: pipelineCounts.shipped, dotClass: 'bg-violet-600' },
               { k: 'delivered', l: 'Delivered', count: pipelineCounts.delivered, dotClass: 'bg-emerald-600' },
-              { k: 'failed_delivery', l: 'Failed / RTO', count: pipelineCounts.exception, dotClass: 'bg-orange-600' },
               { k: 'cancelled', l: 'Cancelled', count: pipelineCounts.cancelled, dotClass: 'bg-rose-600' },
             ].map((tb) => (
               <Chip key={tb.k} active={statusTab === tb.k} onClick={() => setStatusTab(tb.k)}>
@@ -647,7 +603,7 @@ export const AdminOrders: React.FC = () => {
               type="search"
               value={searchQ}
               onChange={(e) => setSearchQ(e.target.value)}
-              placeholder="Order #, invoice #, phone, AWB..."
+              placeholder="Order #, invoice #, customer, phone..."
               className="min-h-[36px] px-3 rounded-lg bg-[#FFF6DE]/50 border border-[#4B2E1A]/20 text-xs w-56"
             />
           </div>
@@ -659,9 +615,6 @@ export const AdminOrders: React.FC = () => {
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="forest" onClick={bulkMarkPacked}>
                 <PackageCheck className="w-3.5 h-3.5" /> Bulk Mark Packed
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => setSlipsModal(true)}>
-                <Printer className="w-3.5 h-3.5" /> Packing Slips
               </Button>
               <Button size="sm" variant="secondary" onClick={exportSelectedCsv}>
                 <Download className="w-3.5 h-3.5" /> Export CSV
@@ -728,11 +681,6 @@ export const AdminOrders: React.FC = () => {
                     )}
                     <div className="font-mono text-[11px] text-[#4B2E1A]/75 flex items-center gap-1">
                       <span>{o.address?.city || 'Madurai'} · {o.address?.pincode || '625001'}</span>
-                      {o.isInsideMadurai || isMaduraiPincode(o.address?.pincode || '', o.address?.city || '') ? (
-                        <span className="px-1.5 py-0.2 rounded bg-[#1F4D36] text-[#FFF6DE] text-[9px] font-bold">FREE</span>
-                      ) : (
-                        <span className="px-1.5 py-0.2 rounded bg-[#F2E2B8] text-[#4B2E1A] text-[9px] font-bold">Delhivery</span>
-                      )}
                     </div>
                   </td>
                   <td className="p-3 max-w-xs truncate">
@@ -797,21 +745,10 @@ export const AdminOrders: React.FC = () => {
                 {drawerOrder.address.line1}, {drawerOrder.address.city}, {drawerOrder.address.state} - {drawerOrder.address.pincode}
               </p>
               <div className="pt-1 flex flex-wrap items-center gap-1.5">
-                {drawerOrder.isInsideMadurai || isMaduraiPincode(drawerOrder.address.pincode, drawerOrder.address.city) ? (
-                  <span className="px-2 py-0.5 rounded bg-[#DDEBCB] text-[#1F4D36] text-[10px] font-bold">
-                    Inside Madurai ({drawerOrder.address.pincode}) · FREE Local Mill Delivery (₹0)
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 rounded bg-[#FFF6DE] border border-[#4B2E1A]/20 text-[#4B2E1A] text-[10px] font-bold">
-                    {drawerOrder.delhiveryZone || drawerOrder.courierName || 'Delhivery Surface'} · Shipping: {formatINR(drawerOrder.shippingPaise)}
-                  </span>
-                )}
+                <span className="px-2 py-0.5 rounded bg-[#DDEBCB] text-[#1F4D36] text-[10px] font-bold">
+                  Direct Mill / WhatsApp Delivery
+                </span>
               </div>
-              {drawerOrder.awbNumber && (
-                <div className="font-mono text-[11px] text-[#1F4D36] pt-1">
-                  AWB: <strong>{drawerOrder.awbNumber}</strong> ({drawerOrder.courierName})
-                </div>
-              )}
               <div className="pt-2 flex flex-wrap gap-2">
                 <a href={`/api/v1/orders/${drawerOrder.id}/invoice`} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-[#FFF6DE] border border-[#4B2E1A]/20 font-bold">
                   Print GST Invoice
@@ -835,49 +772,25 @@ export const AdminOrders: React.FC = () => {
               </div>
             </div>
 
-            {/* Packing Checklist */}
-            {drawerOrder.status === 'confirmed' && (
-              <div className="rounded-xl bg-white p-3.5 border-2 border-[#E3A21A] space-y-2">
-                <h3 className="font-bold text-sm text-[#1F4D36]">Mandatory Leak-Proof Packing Checklist</h3>
-                {[
-                  { label: 'Right items & FEFO batch checked', state: chkItems, set: setChkItems },
-                  { label: 'Induction seal & leak-proof cap tight', state: chkSeal, set: setChkSeal },
-                  { label: 'Honeycomb wrap photo captured', state: chkPhoto, set: setChkPhoto },
-                  { label: 'Printed GST invoice placed inside box', state: chkInvoice, set: setChkInvoice },
-                ].map((c) => (
-                  <label key={c.label} className="flex items-center gap-2 font-medium cursor-pointer">
-                    <input type="checkbox" checked={c.state} onChange={(e) => c.set(e.target.checked)} className="w-4 h-4 accent-[#1F4D36]" />
-                    <span>{c.label}</span>
-                  </label>
-                ))}
-                <Button className="w-full mt-1" onClick={() => transitionOrder(drawerOrder.id, 'packed')}>
-                  <PackageCheck className="w-4 h-4" /> Complete Checklist &amp; Mark Packed
-                </Button>
-              </div>
-            )}
-
-            {/* Courier Selector for Dispatch */}
-            {drawerOrder.status === 'packed' && (
-              <div className="rounded-xl bg-white p-3.5 border-2 border-[#1F4D36] space-y-2.5">
-                <h3 className="font-bold text-sm text-[#1F4D36]">Book Courier Shipment</h3>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[11px] font-semibold">Courier Partner</label>
-                    <select
-                      value={shipCourier}
-                      onChange={(e) => setShipCourier(e.target.value)}
-                      className="w-full min-h-[36px] px-2.5 rounded-lg border border-[#4B2E1A]/20 mt-1"
-                    >
-                      {activeCouriers.map((cp) => (
-                        <option key={cp.id} value={cp.code}>{cp.name} ({formatINR(cp.baseRatePaise)})</option>
-                      ))}
-                    </select>
-                  </div>
-                  <Input label="Weight (grams)" type="number" min={250} value={shipWeight} onChange={(e) => setShipWeight(Number(e.target.value))} />
-                </div>
-                <Button size="sm" variant="forest" className="w-full" onClick={() => createShipmentForOrder(drawerOrder.id)}>
-                  <Truck className="w-4 h-4" /> Create Shipment &amp; Generate AWB
-                </Button>
+            {/* Clean One-Click Order Status Actions */}
+            {(drawerOrder.status === 'confirmed' || drawerOrder.status === 'packed' || drawerOrder.status === 'shipped' || drawerOrder.status === 'out_for_delivery') && (
+              <div className="rounded-xl bg-white p-3.5 border border-[#1F4D36]/30 space-y-2.5">
+                <h3 className="font-bold text-sm text-[#1F4D36]">Update Order Status</h3>
+                {drawerOrder.status === 'confirmed' && (
+                  <Button className="w-full" onClick={() => transitionOrder(drawerOrder.id, 'packed')}>
+                    <PackageCheck className="w-4 h-4" /> Mark as Packed
+                  </Button>
+                )}
+                {drawerOrder.status === 'packed' && (
+                  <Button variant="forest" className="w-full" onClick={() => transitionOrder(drawerOrder.id, 'shipped')}>
+                    <Send className="w-4 h-4" /> Mark as Dispatched
+                  </Button>
+                )}
+                {(drawerOrder.status === 'shipped' || drawerOrder.status === 'out_for_delivery') && (
+                  <Button variant="forest" className="w-full" onClick={() => transitionOrder(drawerOrder.id, 'delivered')}>
+                    <CheckCircle2 className="w-4 h-4" /> Mark as Delivered
+                  </Button>
+                )}
               </div>
             )}
 
@@ -1021,11 +934,7 @@ export const AdminOrders: React.FC = () => {
           {manualBreakdown && (
             <div className="rounded-xl bg-white border border-[#4B2E1A]/15 p-3 font-mono text-xs flex flex-wrap items-center justify-between gap-2 tabular-nums">
               <span>Subtotal: {formatINR(manualBreakdown.subtotalPaise)}</span>
-              <span className="font-bold text-[#1F4D36]">
-                {manualBreakdown.isInsideMadurai
-                  ? `Madurai (${mPin}): FREE (₹0)`
-                  : `Delhivery (${mPin}): ${manualBreakdown.shippingPaise === 0 ? 'FREE' : formatINR(manualBreakdown.shippingPaise)}`}
-              </span>
+              <span className="font-bold text-[#1F4D36]">Delivery: Direct Mill / WhatsApp</span>
               <span>GST: {formatINR(manualBreakdown.taxPaise)}</span>
               <span className="font-bold text-sm text-[#1F4D36]">Total: {formatINR(manualBreakdown.totalPaise)}</span>
             </div>
@@ -1033,31 +942,6 @@ export const AdminOrders: React.FC = () => {
 
           <Button type="submit" className="w-full">Create Order &amp; Deduct FEFO Stock</Button>
         </form>
-      </Modal>
-
-      {/* Packing Slips Print Modal */}
-      <Modal open={slipsModal} onClose={() => setSlipsModal(false)} title={`Printable Packing Slips (${selectedIds.length})`} maxWidth="max-w-2xl">
-        <div className="space-y-3 max-h-[65vh] overflow-y-auto">
-          {data.orders
-            .filter((o) => selectedIds.includes(o.id))
-            .map((o) => (
-              <div key={o.id} className="p-4 rounded-xl border border-[#4B2E1A]/20 bg-white space-y-2 text-xs">
-                <div className="flex justify-between font-mono font-bold border-b border-[#4B2E1A]/10 pb-1.5">
-                  <span>{o.orderNumber} · {o.invoiceNumber}</span>
-                  <span>{formatINR(o.totalPaise)}</span>
-                </div>
-                <div className="font-semibold">Ship To: {o.customerName} ({o.customerPhone}) — {o.address.line1}, {o.address.city} {o.address.pincode}</div>
-                <ul className="list-disc pl-4 font-mono">
-                  {o.items.map((it) => (
-                    <li key={it.id}>{it.qty}× {it.nameEn} ({it.sizeLabel}) — Batch {it.batchNumber}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          <Button className="w-full" onClick={() => window.print()}>
-            <Printer className="w-4 h-4" /> Print Selected Slips
-          </Button>
-        </div>
       </Modal>
     </div>
   );

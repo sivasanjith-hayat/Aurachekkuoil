@@ -1,4 +1,4 @@
-import type { Order } from './types';
+import type { Order } from './types.ts';
 
 export const EXPECTED_ORDERS_SQL_COLUMNS = [
   'id',
